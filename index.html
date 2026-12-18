@@ -34,6 +34,16 @@ input,select,textarea{-webkit-user-select:text;user-select:text}
 .gbtns{display:flex;gap:6px;flex:none}
 .gsub{flex-wrap:wrap}
 #gEmpty{color:var(--dim);text-align:center;margin:60px 0;line-height:1.8}
+.gbk{display:flex;gap:6px;flex-wrap:wrap}
+.gbk button{flex-direction:row;height:36px;padding:0 12px;font-size:13px;border:var(--bw) solid var(--line);white-space:nowrap}
+.gbk button:disabled{opacity:.5}
+#bk{position:absolute;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:40;padding:20px}
+#bk.show{display:flex}
+.bkbox{background:var(--grpbg);border:var(--bw) solid var(--line);border-radius:var(--r);padding:20px;max-width:440px;display:flex;flex-direction:column;gap:16px}
+.bkbox p{margin:0;line-height:1.7;color:var(--fg)}
+.bkbox .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.bkbox .btns button,.bkbox .btns a{flex-direction:row;height:44px;padding:0 16px;border-radius:12px;background:#4a4a52;color:#fff;text-decoration:none;display:flex;align-items:center;justify-content:center}
+#bkShare{background:var(--accbg)!important;color:var(--accfg)!important;font-weight:600}
 select.sel{background:var(--in);color:var(--fg);border:var(--bw) solid var(--line);border-radius:var(--rs);padding:8px;font:inherit}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);overflow:hidden;overscroll-behavior:none;
@@ -108,8 +118,11 @@ input.hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:
 #shot.busy #shotDl{opacity:.4;pointer-events:none}
 #shot .btns button,#shot .btns a{flex-direction:row;min-width:110px;background:#4a4a52;color:#fff;text-decoration:none;display:flex;align-items:center;justify-content:center;border-radius:12px;height:46px}
 .brow{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer}
+.brow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .bdel{min-width:30px;width:30px;height:30px;padding:0;border-radius:15px;color:var(--dim);font-size:18px;flex:none}
+.bimp{justify-content:center;color:var(--dim);border:1px dashed #555;margin-top:6px;font-size:13px}
 .brow.act{background:var(--hi)}
-.brow canvas{width:150px;height:34px;flex:none}
+.brow canvas{width:124px;height:34px;flex:none}
 .brow span{flex:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -132,7 +145,7 @@ input.hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:
   </div>
   <div class="grp">
     <button id="colorBtn"><span class="sw" id="sw"></span></button>
-    <div class="sizebox"><small>太さ</small><input type="range" id="size" min="1" max="100" value="6"><span class="val" id="sizeVal">6</span></div>
+    <div class="sizebox"><small id="sizeLbl">太さ</small><input type="range" id="size" min="1" max="100" value="6"><span class="val" id="sizeVal">6</span></div>
     <div class="sizebox"><small id="alphaLbl">濃さ</small><input type="range" id="alpha" min="5" max="100" value="100"><span class="val" id="alphaVal">100</span></div>
   </div>
   <div class="grp">
@@ -156,7 +169,7 @@ input.hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:
   <h4>最近使った色</h4><div class="pal" id="recent"></div>
 </div>
 
-<div class="pop" id="brushPop" style="width:270px"><div id="brushList"></div></div>
+<div class="pop" id="brushPop" style="width:300px;max-height:75vh;overflow-y:auto"><div id="brushList"></div></div>
 
 <div class="pop" id="setPop" style="width:300px">
   <div class="row"><label for="optPress">筆圧を使う</label><input type="checkbox" id="optPress" checked></div>
@@ -179,7 +192,7 @@ input.hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:
     <button id="lMerge" aria-label="下のレイヤーと結合"><svg viewBox="0 0 24 24"><path d="M12 2.5l6 3-6 3-6-3z"/><path d="M12 10.5v5M9.5 13l2.5 2.5 2.5-2.5"/><path d="M3.5 15.5l8.5 4.5 8.5-4.5"/></svg></button>
     <button id="lDel"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
   </div>
-  <div class="row" style="margin:8px 0"><label>不透明度</label><input type="range" id="lop" min="5" max="100" value="100" style="width:84px"></div>
+  <div class="row" style="margin:8px 0"><label>不透明度</label><input type="range" id="lop" min="0" max="100" value="100" style="width:84px"></div>
   <div id="llist"></div>
 </div>
 
@@ -193,7 +206,7 @@ input.hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:
 
 <button id="swap" aria-label="ペンと消しゴムを切り替え"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><small id="swapLbl">消しゴムへ</small></button>
 <div id="gallery"><div class="gwrap">
-  <div class="ghead"><h1>キャンバス</h1></div>
+  <div class="ghead"><h1>キャンバス</h1><div class="gbk"><button id="bkMake">バックアップを作る</button><button id="bkLoad">バックアップから戻す</button></div></div>
   <div class="ghead" style="margin-top:-6px"><div class="gnew">
     <div class="gseg" id="gShape">
       <button data-shape="land" class="on"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="1.5"/></svg>横長</button>
@@ -205,6 +218,12 @@ input.hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:
   <p id="gEmpty">まだキャンバスがありません。<br>「新しいキャンバス」から始めましょう。</p>
 </div></div>
 <input type="file" id="fileIn" accept="image/*" hidden>
+<input type="file" id="brushIn" multiple hidden>
+<input type="file" id="bkIn" hidden>
+<div id="bk"><div class="bkbox">
+  <p id="bkMsg"></p>
+  <div class="btns"><button id="bkShare">ファイルに保存</button><a id="bkDl">ダウンロード</a><button id="bkClose">閉じる</button></div>
+</div></div>
 <div id="toast"></div>
 <div id="shot">
   <div id="shotTop">
@@ -232,7 +251,7 @@ const $=s=>document.querySelector(s);
 const stage=$('#view'), vctx=stage.getContext('2d',{alpha:false,desynchronized:true});
 let dpr=Math.min(window.devicePixelRatio||1,2), VW=0, VH=0;
 
-const state={tool:'pen',color:'#1a1a1a',brush:'pen',size:{pen:6,gpen:10,fude:28,pencil:5,air:48,fill:6,eraser:28,sline:10,fade:40},alpha:{pen:100,gpen:100,fude:100,pencil:100,air:100,fill:100,fade:35},grid:{on:true,type:'dot',step:32},pressure:true,stab:0,finger:false,dtap:true,recent:[],lastEraser:'eraser'};
+const state={tool:'pen',color:'#1a1a1a',brush:'pen',size:{pen:6,gpen:10,fude:28,pencil:5,air:48,fill:6,bucket:10,eraser:28,sline:10,fade:40},alpha:{pen:100,gpen:100,fude:100,pencil:100,air:100,fill:100,bucket:100,fade:35},grid:{on:true,type:'dot',step:32},pressure:true,stab:0,finger:false,dtap:true,recent:[],lastEraser:'eraser'};
 let layers=[], activeId=0, nextId=1;
 let view={s:1,r:0,x:0,y:0};
 let sel=null;            // {strokes,M,box,live,layerId}
@@ -252,11 +271,14 @@ const Rm=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,s,-s,c,0,0];};
 const Sm=(x,y)=>[x,0,0,y,0,0];
 const mapPt=(M,x,y)=>[M[0]*x+M[2]*y+M[4],M[1]*x+M[3]*y+M[5]];
 // 線をまねて新しい線を作る(消し跡もいっしょに。キャッシュは持ち越さない)
-function cloneSt(st,pts,a){const o={color:st.color,b:st.b,a:a===undefined?st.a:a,pts:pts||st.pts};if(st.m)o.m=st.m;return o;}
+function cloneSt(st,pts,a){const o={color:st.color,b:st.b,a:a===undefined?st.a:a,pts:pts||st.pts};if(st.m)o.m=st.m;if(st.sd!=null)o.sd=st.sd;if(st.rt)o.rt=st.rt;if(st.fx)o.fx=st.fx;if(st.cl)o.cl=st.cl;return o;}
 const mapMarks=(m,f)=>m.map(k=>({a:k.a,l:k.l.map(pl=>pl.map(f))}));
 function bake(strokes,M){
   const k=Math.sqrt(Math.abs(M[0]*M[3]-M[1]*M[2])),f=p=>{const q=mapPt(M,p[0],p[1]);return [q[0],q[1],p[2]*k];};
-  return strokes.map(s=>{const o=cloneSt(s,s.pts.map(f));if(s.m)o.m=mapMarks(s.m,f);return o;});
+  const det=M[0]*M[3]-M[1]*M[2],ang=Math.atan2(M[1],M[0]);
+  return strokes.map(s=>{const o=cloneSt(s,s.pts.map(f));if(s.m)o.m=mapMarks(s.m,f);
+    if(isStampB(s.b)){const d=CB.get(s.b),fl=d?d.p.follow:0;o.rt=(s.rt||0)+ang*(1-fl);if(det<0)o.fx=!s.fx;}   // スタンプの向きも一緒に回す
+    return o;});
 }
 
 /* ---------- 座標変換 ---------- */
@@ -288,8 +310,294 @@ const BR={
   fude:{name:'筆',taper:4,stab:0.15,prev:13},
   pencil:{name:'鉛筆',taper:0,prev:4},
   air:{name:'エアブラシ',taper:0,prev:18},
-  fill:{name:'なげなわ塗り',short:'塗り',taper:0,prev:0}   // 囲んだところを塗りつぶす
+  fill:{name:'なげなわ塗り',short:'塗り',taper:0,prev:0},   // 囲んだところを塗りつぶす
+  bucket:{name:'塗りつぶし',short:'塗りつぶし',taper:0,prev:0}   // タップした場所の、線に囲まれた範囲を塗る
 };
+/* ---------- 読み込んだブラシ(Procreate の .brush / .brushset) ----------
+   ブラシの形(スタンプ)を、線にそって決まった間隔で押していく。
+   押す位置・大きさ・色のばらつきは、線ごとの「乱数の種」から毎回同じに決まるので、描き直しても同じ絵になる。
+   形の画像は色ごと・大きさの段階ごとに作り置きして、描くときは貼るだけにする(軽くするため)。 */
+const CB=new Map();   // id -> {id,name,p:設定,mask:[形の画像(ざらつき違い)],nv:色のばらつきの数,tipBlob,grainBlob,hidden}
+const isStampB=b=>typeof b==='string'&&b.startsWith('cb_');
+function rng32(a){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function newWalker(s,d){return {D:0,next:0,j:0,mg:0,dir:0,r0:d.p.randStart?rng32((s.sd|0)^0x5bd1e995)()*Math.PI*2:0};}
+// 1か所ぶんのスタンプを作る(数・散らばり・大きさ・向き・つぶれ・濃さ・色とざらつきの種類)
+function stampEmit(s,d,W,x,y,w,dir,out){
+  const P=d.p,cnt=P.count,nx=-Math.sin(dir),ny=Math.cos(dir),tx=-ny,ty=nx;
+  for(let c=0;c<cnt;c++){
+    const r=rng32((s.sd|0)^Math.imul(W.j*cnt+c+1,0x9E3779B1));
+    const sz=w*(1-P.sizeJ*r()),lat=(r()*2-1)*P.scatter*w,lon=(r()*2-1)*P.scatterL*w;
+    let ang=P.follow*dir+(s.rt||0)+W.r0+(r()*2-1)*Math.PI*P.rotJ,sx=1-P.rJX*r(),sy=1-P.rJ*r();
+    if(r()<0.5&&P.flipX)sx=-sx;
+    if(r()<0.5&&P.flipY)sy=-sy;
+    if(s.fx)sx=-sx;
+    const al=1-P.opJ*r(),cv=Math.floor(r()*d.nv),gv=Math.floor(r()*d.mask.length);
+    out.push([x+nx*lat+tx*lon,y+ny*lat+ty*lon,sz,ang,sx,sy,al,cv,gv]);
+    const e=Math.hypot(lat,lon)+sz*0.71*Math.max(Math.abs(sx),Math.abs(sy));if(e>W.mg)W.mg=e;
+  }
+  W.j++;
+}
+// i 番目の区間(ほかの線と同じ、点の中点どうしをなめらかにつないだ道)を進みながら、間隔ごとにスタンプを置く
+function stampWalk(s,d,W,i,out){
+  const p=s.pts,n=p.length;
+  if(n===1){if(i===0&&W.j===0)stampEmit(s,d,W,p[0][0],p[0][1],p[0][2],0,out);return;}
+  const md=(a,b)=>[(p[a][0]+p[b][0])/2,(p[a][1]+p[b][1])/2,(p[a][2]+p[b][2])/2];
+  let A,C=null,B;
+  if(i===0){A=p[0];B=md(0,1);}else if(i===n-1){A=md(n-2,n-1);B=p[n-1];}else{A=md(i-1,i);C=p[i];B=md(i,i+1);}
+  const L0=C?Math.hypot(C[0]-A[0],C[1]-A[1])+Math.hypot(B[0]-C[0],B[1]-C[1]):Math.hypot(B[0]-A[0],B[1]-A[1]);
+  const m=Math.max(1,Math.min(256,Math.ceil(L0/1.5)));
+  let px=A[0],py=A[1];
+  for(let k=1;k<=m;k++){
+    const t=k/m;let qx,qy;
+    if(C){const u=1-t;qx=u*u*A[0]+2*u*t*C[0]+t*t*B[0];qy=u*u*A[1]+2*u*t*C[1]+t*t*B[1];}
+    else{qx=A[0]+(B[0]-A[0])*t;qy=A[1]+(B[1]-A[1])*t;}
+    const dx=qx-px,dy=qy-py,dl=Math.hypot(dx,dy);
+    if(dl>1e-6)W.dir=Math.atan2(dy,dx);
+    while(W.D+dl>=W.next&&out.length<40000){
+      const f=dl>1e-9?(W.next-W.D)/dl:0,w=A[2]+(B[2]-A[2])*((k-1+f)/m);
+      stampEmit(s,d,W,px+dx*f,py+dy*f,w,W.dir,out);
+      W.next+=Math.max(0.5,d.p.spacing*w);
+    }
+    W.D+=dl;px=qx;py=qy;
+  }
+}
+function stampsOf(s){   // 線のスタンプ全部(作り置き)
+  if(s._st)return s._st;
+  const d=CB.get(s.b);if(!d)return null;
+  const W=newWalker(s,d),out=[];
+  for(let i=0;i<s.pts.length;i++)stampWalk(s,d,W,i,out);
+  s._mg=W.mg;return s._st=out;
+}
+function stampColor(d,color,v){   // 色のばらつき(色合い・鮮やかさ・明るさ・暗さ)
+  if(!v)return color;
+  const P=d.p,r=rng32(v*7919+13);let [R,G,B]=rgbOf(color);R/=255;G/=255;B/=255;
+  const mx=Math.max(R,G,B),mn=Math.min(R,G,B);let h=0,s=0,l=(mx+mn)/2;
+  if(mx>mn){const dd=mx-mn;s=l>0.5?dd/(2-mx-mn):dd/(mx+mn);h=mx===R?(G-B)/dd+(G<B?6:0):mx===G?(B-R)/dd+2:(R-G)/dd+4;h/=6;}
+  h=(h+(r()*2-1)*P.hueJ*0.5+1)%1;s=Math.max(0,Math.min(1,s*(1+(r()*2-1)*P.satJ)));
+  l=Math.max(0,Math.min(1,l+(r()*2-1)*P.lightJ*0.45-r()*P.darkJ*0.3));
+  const q=l<0.5?l*(1+s):l+s-l*s,pp=2*l-q,hc=t=>{t=(t+1)%1;return t<1/6?pp+(q-pp)*6*t:t<1/2?q:t<2/3?pp+(q-pp)*(2/3-t)*6:pp;};
+  return 'rgb('+Math.round(hc(h+1/3)*255)+','+Math.round(hc(h)*255)+','+Math.round(hc(h-1/3)*255)+')';
+}
+const tintCache=new Map();
+function tipFor(d,color,cv,gv,L){   // 色をつけた形の画像(大きさの段階ごとに作り置き)
+  const key=d.id+'|'+color+'|'+cv+'|'+gv+'|'+L;let c=tintCache.get(key);
+  if(c){tintCache.delete(key);tintCache.set(key,c);return c;}
+  c=document.createElement('canvas');c.width=c.height=L;const x=c.getContext('2d');
+  x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(d.mask[gv]||d.mask[0],0,0,L,L);
+  x.globalCompositeOperation='source-in';x.fillStyle=stampColor(d,color,cv);x.fillRect(0,0,L,L);
+  tintCache.set(key,c);if(tintCache.size>160)tintCache.delete(tintCache.keys().next().value);
+  return c;
+}
+function drawStamps(ctx,s,clip,from,list){
+  const d=CB.get(s.b);if(!d)return;
+  const m=ctx.getTransform(),ds=Math.sqrt(Math.abs(m.a*m.d-m.b*m.c))||1,ga=ctx.globalAlpha,MS=d.mask[0].width;
+  for(let k=from;k<list.length;k++){
+    const q=list[k],S1=q[2]*q[4],S2=q[2]*q[5],e=q[2]*0.71*Math.max(Math.abs(q[4]),Math.abs(q[5]))+1;
+    if(clip&&!clipHit(clip,q[0]-e,q[1]-e,q[0]+e,q[1]+e))continue;
+    const px=q[2]*ds,L=Math.min(MS,px<=40?64:px<=90?128:px<=180?256:MS),tip=tipFor(d,s.color,q[7],q[8],L);
+    const c=Math.cos(q[3]),sn=Math.sin(q[3]),a=c*S1,b=sn*S1,cc=-sn*S2,dd=c*S2;
+    ctx.setTransform(m.a*a+m.c*b,m.b*a+m.d*b,m.a*cc+m.c*dd,m.b*cc+m.d*dd,m.a*q[0]+m.c*q[1]+m.e,m.b*q[0]+m.d*q[1]+m.f);
+    ctx.globalAlpha=ga*q[6];ctx.drawImage(tip,-0.5,-0.5,1,1);
+  }
+  ctx.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);ctx.globalAlpha=ga;
+}
+function drawStampStroke(ctx,s,clip){
+  const st=stampsOf(s);
+  if(st){drawStamps(ctx,s,clip,0,st);return;}
+  // ブラシのデータが見つからないとき:細い線で代わりに描く
+  ctx.save();ctx.strokeStyle=s.color;ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=Math.max(1,(s.pts[0]||[0,0,4])[2]*0.2);
+  ctx.beginPath();s.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.restore();
+}
+function stampNear(s,x,y,r){   // 消しゴムなどの当たり判定:スタンプのどれかに触れたか
+  const st=stampsOf(s);if(!st)return false;
+  for(const q of st){const rr=r+q[2]*0.35;if((q[0]-x)**2+(q[1]-y)**2<rr*rr)return true;}
+  return false;
+}
+// 線を描いている間:決まった区間ぶんのスタンプを足して描く(残りは描き終わりにまとめて)
+function stampSegLive(ctx,st,i){
+  const d=CB.get(st.b);if(!d)return;
+  const W=st._w||(st._w=newWalker(st,d)),L=st._lo||(st._lo=[]),n0=L.length;
+  stampWalk(st,d,W,i,L);drawStamps(ctx,st,null,n0,L);
+}
+function stampTail(ctx,st,alpha){   // 先端(まだ決まっていない最後の区間)を仮に描く
+  const d=CB.get(st.b);if(!d)return;
+  const n=st.pts.length,W=st._w?{...st._w}:newWalker(st,d),tmp=[];
+  stampWalk(st,d,W,n-1,tmp);
+  const ga=ctx.globalAlpha;ctx.globalAlpha=alpha;drawStamps(ctx,st,null,0,tmp);ctx.globalAlpha=ga;
+}
+
+/* --- ファイルの読み込み --- */
+function unzipIndex(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-65600);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break;}
+  if(e<0)throw new Error('notzip');
+  const n=dv.getUint16(e+10,true),map=new Map(),td=new TextDecoder();let off=dv.getUint32(e+16,true);
+  for(let k=0;k<n;k++){
+    if(off+46>u8.length||dv.getUint32(off,true)!==0x02014b50)break;
+    const method=dv.getUint16(off+10,true),cs=dv.getUint32(off+20,true),nl=dv.getUint16(off+28,true),xl=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true),lh=dv.getUint32(off+42,true);
+    const name=td.decode(u8.subarray(off+46,off+46+nl)),ds=lh+30+dv.getUint16(lh+26,true)+dv.getUint16(lh+28,true);
+    map.set(name,{method,data:u8.subarray(ds,ds+cs)});off+=46+nl+xl+cl;
+  }
+  return map;
+}
+async function unzipGet(ent){
+  if(ent.method===0)return ent.data;
+  if(ent.method!==8)throw new Error('method');
+  if(typeof DecompressionStream==='undefined')throw new Error('nodecomp');
+  return new Uint8Array(await new Response(new Blob([ent.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+}
+function bplist(u8){   // バイナリ形式の plist を読む
+  const L=u8.length,dv=new DataView(u8.buffer,u8.byteOffset,L);
+  if(String.fromCharCode(...u8.subarray(0,6))!=='bplist')throw new Error('plist');
+  const rd=(o,n)=>{let v=0;for(let i=0;i<n;i++)v=v*256+u8[o+i];return v;};
+  const osz=u8[L-26],rsz=u8[L-25],top=rd(L-16,8),tbl=rd(L-8,8),cache=new Map();
+  const obj=k=>{
+    if(cache.has(k))return cache.get(k);
+    const o=rd(tbl+k*osz,osz),t=u8[o]>>4,inf=u8[o]&15;
+    const len=()=>{if(inf!==15)return [inf,o+1];const nb=1<<(u8[o+1]&15);return [rd(o+2,nb),o+2+nb];};
+    let v=null;
+    if(t===0)v=inf===8?false:inf===9?true:null;
+    else if(t===1){const nb=1<<inf;v=nb===8?dv.getInt32(o+1)*4294967296+dv.getUint32(o+5):rd(o+1,nb);}
+    else if(t===2)v=inf===2?dv.getFloat32(o+1):dv.getFloat64(o+1);
+    else if(t===3)v=dv.getFloat64(o+1);
+    else if(t===4){const [n,s]=len();v=u8.subarray(s,s+n);}
+    else if(t===5){const [n,s]=len();v='';for(let i=0;i<n;i++)v+=String.fromCharCode(u8[s+i]);}
+    else if(t===6){const [n,s]=len();v='';for(let i=0;i<n;i++)v+=String.fromCharCode(dv.getUint16(s+i*2));}
+    else if(t===8)v={UID:rd(o+1,inf+1)};
+    else if(t===10){const [n,s]=len();v=[];cache.set(k,v);for(let i=0;i<n;i++)v.push(obj(rd(s+i*rsz,rsz)));return v;}
+    else if(t===13){const [n,s]=len();v={};cache.set(k,v);for(let i=0;i<n;i++)v[obj(rd(s+i*rsz,rsz))]=obj(rd(s+(n+i)*rsz,rsz));return v;}
+    cache.set(k,v);return v;
+  };
+  return obj(top);
+}
+function brushSettings(u8){   // Brush.archive(NSKeyedArchiver)から設定を取り出す
+  const pl=bplist(u8),O=pl.$objects,top=pl.$top||{},ru=top.root||top[Object.keys(top)[0]];
+  const root=ru&&O[ru.UID]||{},out={};
+  for(const k in root){let v=root[k];if(v&&typeof v==='object'&&'UID' in v)v=O[v.UID];if(v==='$null')v=null;out[k]=v;}
+  return out;
+}
+function brushParams(r){
+  const num=(k,d)=>typeof r[k]==='number'&&isFinite(r[k])?r[k]:d,c01=v=>Math.max(0,Math.min(1,v)),on=k=>r[k]===true;
+  return {
+    spacing:Math.max(0.02,Math.sqrt(Math.max(0,num('plotSpacing',0.01)))),   // 間隔は2乗した値で入っている
+    scatter:Math.min(3,Math.max(0,num('plotJitter',0))),scatterL:Math.min(3,Math.max(0,num('plotJitterLongitudinal',0))),
+    count:Math.max(1,Math.min(16,Math.round(num('shapeCount',0.0625)*16))),
+    sizeJ:c01(num('dynamicsJitterSize',0)),opJ:c01(num('dynamicsJitterOpacity',0)),
+    hueJ:c01(num('dynamicsJitterHue',0)),satJ:c01(num('dynamicsJitterSaturation',0)),lightJ:c01(num('dynamicsJitterLightness',0)),darkJ:c01(num('dynamicsJitterDarkness',0)),
+    rJ:c01(num('jitterShapeRoundness',0))*0.7,rJX:c01(num('jitterShapeRoundnessX',0))*0.7,
+    follow:Math.max(-1,Math.min(1,num('shapeRotation',0))),rotJ:c01(num('shapeScatter',0)),randStart:on('shapeRandomise'),
+    flipX:on('shapeFlipXJitter'),flipY:on('shapeFlipYJitter'),
+    pressSize:c01(num('dynamicsPressureSize',0)),
+    gDepth:c01(num('grainDepth',0)),gInv:on('textureInverted'),gScale:1,tScale:Math.max(0.1,num('textureScale',1)),tZoom:Math.max(0,Math.min(1,num('textureZoom',0.5))),
+    inv:on('shapeInverted'),
+    size:Math.max(2,Math.min(300,Math.round(8+num('paintSize',0.3)*100))),op:Math.max(5,Math.min(100,Math.round(num('paintOpacity',1)*100)))
+  };
+}
+async function decodeImg(u8){
+  const b=u8 instanceof Blob?u8:new Blob([u8],{type:'image/png'});
+  try{return await createImageBitmap(b);}
+  catch(_){return await new Promise((ok,ng)=>{const i=new Image(),u=URL.createObjectURL(b);i.onload=()=>{URL.revokeObjectURL(u);ok(i);};i.onerror=ng;i.src=u;});}
+}
+const lumAt=(a,i)=>a[i]*0.299+a[i+1]*0.587+a[i+2]*0.114;
+function makeMask(img,inv){   // 形の画像 → 白+透明度の画像(中心を保ったまま余白を切る)
+  const W0=img.width,H0=img.height,S=Math.min(1024,Math.max(W0,H0)),k=S/Math.max(W0,H0);
+  const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle=inv?'#fff':'#000';x.fillRect(0,0,S,S);x.imageSmoothingQuality='high';x.drawImage(img,(S-W0*k)/2,(S-H0*k)/2,W0*k,H0*k);
+  const id=x.getImageData(0,0,S,S),a=id.data;let hx=0,hy=0;const h=S/2;
+  for(let y=0;y<S;y++)for(let xx=0;xx<S;xx++){
+    const i=(y*S+xx)*4,l=lumAt(a,i),v=Math.round(inv?255-l:l);
+    a[i]=a[i+1]=a[i+2]=255;a[i+3]=v;
+    if(v>8){const dx=Math.abs(xx+0.5-h),dy=Math.abs(y+0.5-h);if(dx>hx)hx=dx;if(dy>hy)hy=dy;}
+  }
+  x.putImageData(id,0,0);
+  const half=Math.max(4,Math.ceil(Math.max(hx,hy))+2),cs=Math.min(S,half*2),o=Math.max(0,h-half),M=Math.min(384,cs);
+  const out=document.createElement('canvas');out.width=out.height=M;const ox=out.getContext('2d');
+  ox.imageSmoothingQuality='high';ox.drawImage(c,o,o,cs,cs,0,0,M,M);out._native=cs/k;return out;
+}
+function roundMask(){   // 形の画像が入っていないブラシ用の、ふちのやわらかい丸
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.6,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return c;
+}
+function makeGrain(img,inv){   // ざらつきの画像 → 白+透明度(最大1024四方、くり返して使う)
+  const S=Math.max(128,Math.min(1024,img.width)),c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true});
+  x.imageSmoothingQuality='high';x.drawImage(img,0,0,S,S);const id=x.getImageData(0,0,S,S),a=id.data;
+  for(let i=0;i<a.length;i+=4){const l=lumAt(a,i);a[i]=a[i+1]=a[i+2]=255;a[i+3]=Math.round(inv?255-l:l);}
+  x.putImageData(id,0,0);return c;
+}
+// 形にざらつきを焼き込んだものを何種類か作る(押すたびに種類を変えて、ざらつきが動いて見えるように)
+function bakeMasks(d,tip,grain){
+  const P=d.p;
+  if(!grain||P.gDepth<0.05){d.mask=[tip];return;}
+  const S=grain.width,ga=document.createElement('canvas');ga.width=ga.height=S;const gx=ga.getContext('2d',{willReadFrequently:true});
+  gx.drawImage(grain,0,0);const id=gx.getImageData(0,0,S,S),a=id.data;
+  for(let i=3;i<a.length;i+=4)a[i]=Math.round((1-P.gDepth+P.gDepth*a[i]/255)*255);
+  gx.putImageData(id,0,0);
+  const M=tip.width,ts=M*P.gScale/S;d.mask=[];
+  for(let k=0;k<3;k++){
+    const c=document.createElement('canvas');c.width=c.height=M;const x=c.getContext('2d');x.drawImage(tip,0,0);
+    const pat=x.createPattern(ga,'repeat');
+    try{pat.setTransform(new DOMMatrix([ts,0,0,ts,-k*M*0.37,-k*M*0.61]));}catch(_){}
+    x.globalCompositeOperation='destination-in';x.fillStyle=pat;x.fillRect(0,0,M,M);d.mask.push(c);
+  }
+}
+function cbShort(n){return n.length>6?n.slice(0,6)+'…':n;}
+function registerCB(d){
+  CB.set(d.id,d);d.nv=(d.p.hueJ+d.p.satJ+d.p.lightJ+d.p.darkJ)>0.01?6:1;
+  if(d.hidden){delete BR[d.id];return;}
+  BR[d.id]={name:d.name,short:cbShort(d.name),taper:0,prev:13,stamp:true};
+  if(state.size[d.id]==null)state.size[d.id]=d.p.size;
+  if(state.alpha[d.id]==null)state.alpha[d.id]=d.p.op;
+}
+const canvasBlob=c=>new Promise(ok=>c.toBlob(b=>ok(b),'image/png'));
+async function saveCBList(){
+  const arr=[...CB.values()].map(d=>({id:d.id,name:d.name,p:d.p,tip:d.tipBlob,grain:d.grainBlob||null,hidden:!!d.hidden}));
+  try{await dbPut('kv','brushes',arr);}catch(_){toast('ブラシを保存できませんでした');}
+}
+async function cbFromRecord(r){   // 保存してあるブラシ(設定と画像)から、使える形にして登録する
+  const d={id:r.id,name:r.name,p:r.p,tipBlob:r.tip,grainBlob:r.grain,hidden:r.hidden};
+  const tipImg=await decodeImg(r.tip),tip=document.createElement('canvas');tip.width=tipImg.width;tip.height=tipImg.height;tip.getContext('2d').drawImage(tipImg,0,0);
+  let grain=null;if(r.grain){const gi=await decodeImg(r.grain);grain=document.createElement('canvas');grain.width=gi.width;grain.height=gi.height;grain.getContext('2d').drawImage(gi,0,0);}
+  bakeMasks(d,tip,grain);registerCB(d);return d;
+}
+async function loadCBList(){
+  let arr=null;try{arr=await dbGet('kv','brushes');}catch(_){}
+  if(!Array.isArray(arr))return;
+  for(const r of arr){try{await cbFromRecord(r);}catch(_){}}
+}
+async function importBrushFile(file){
+  let map;
+  try{map=unzipIndex(await file.arrayBuffer());}catch(_){toast('Procreate のブラシ(.brush / .brushset)を選んでください');return;}
+  const arcs=[...map.keys()].filter(n=>/(^|\/)Brush\.archive$/.test(n)&&!/(^|\/)Reset\//.test(n)&&!/(^|\/)Sub\d+\//.test(n));
+  if(!arcs.length){toast('ブラシが見つかりませんでした');return;}
+  toast('ブラシを読み込んでいます…');
+  let added=0,first=null,noShape=0;
+  for(const an of arcs){
+    try{
+      const pre=an.slice(0,an.length-'Brush.archive'.length),r=brushSettings(await unzipGet(map.get(an))),p=brushParams(r);
+      let tip,grain=null;
+      const se=map.get(pre+'Shape.png'),ge=map.get(pre+'Grain.png');
+      if(se)tip=makeMask(await decodeImg(await unzipGet(se)),p.inv);else{tip=roundMask();noShape++;}
+      if(ge&&p.gDepth>=0.05){
+        const gi=await decodeImg(await unzipGet(ge));grain=makeGrain(gi,p.gInv);
+        // ざらつきの大きさ:元の画像どうしの大きさの比(形は余白を切ったあと)に、ブラシの設定の倍率をかける
+        p.gScale=Math.max(0.3,Math.min(12,gi.width/(tip._native||2048)*p.tScale/(0.15+p.tZoom)));
+      }
+      const d={id:'cb_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:String(r.name||file.name.replace(/\.[^.]+$/,'')||'ブラシ').slice(0,40),p,hidden:false};
+      d.tipBlob=await canvasBlob(tip);d.grainBlob=grain?await canvasBlob(grain):null;
+      bakeMasks(d,tip,grain);registerCB(d);added++;if(!first)first=d;
+    }catch(err){if(String(err&&err.message)==='nodecomp'){toast('このiPadでは読み込めません(iPadOSを新しくしてください)');return;}}
+  }
+  if(!added){toast('ブラシを読み込めませんでした');return;}
+  await saveCBList();
+  selectBrush(first.id);
+  toast(added>1?'ブラシを'+added+'個読み込みました':'「'+first.name+'」を読み込みました'+(noShape?'(形の画像が入っていないので丸で代用)':''));
+}
+function hideCB(id){
+  const d=CB.get(id);if(!d)return;
+  d.hidden=true;delete BR[id];   // 一覧から消すだけ。描いた線のためにデータは残す
+  if(state.brush===id)selectBrush('pen',true);
+  saveCBList();buildBrushList();
+}
 const grainCache=new Map(),spriteCache=new Map();
 function rgbOf(hex){const n=parseInt(hex.slice(1),16);return [n>>16&255,n>>8&255,n&255];}
 function grainPat(ctx,color){
@@ -330,8 +638,8 @@ function airSeg(ctx,p,i,color){
   }
   ctx.globalAlpha=1;
 }
-function segFor(ctx,st,i){if(st.b==='air')airSeg(ctx,st.pts,i,st.color);else drawSeg(ctx,st.pts,i);}
-function dotFor(ctx,st){if(st.b==='air')airDab(ctx,st.pts[0],st.color);else drawDot(ctx,st.pts[0]);}
+function segFor(ctx,st,i){if(isStampB(st.b))stampSegLive(ctx,st,i);else if(st.b==='air')airSeg(ctx,st.pts,i,st.color);else drawSeg(ctx,st.pts,i);}
+function dotFor(ctx,st){if(isStampB(st.b))return;if(st.b==='air')airDab(ctx,st.pts[0],st.color);else drawDot(ctx,st.pts[0]);}
 /* 描き直す範囲(紙の座標の四角のならび)。範囲にかからない線や、線の中のかからない区間は描かない */
 function mkClip(rs){let u=[1e9,1e9,-1e9,-1e9];for(const r of rs){if(r[0]<u[0])u[0]=r[0];if(r[1]<u[1])u[1]=r[1];if(r[2]>u[2])u[2]=r[2];if(r[3]>u[3])u[3]=r[3];}return {r:rs,u};}
 function clipHit(c,x0,y0,x1,y1){
@@ -345,6 +653,7 @@ function pieceHit(c,p,i,n){   // i 番目の区間(前後の点を含む)が範�
   return clipHit(c,Math.min(a[0],q[0],b[0])-r,Math.min(a[1],q[1],b[1])-r,Math.max(a[0],q[0],b[0])+r,Math.max(a[1],q[1],b[1])+r);
 }
 function drawStrokeRaw(ctx,s,clip){
+  if(isStampB(s.b)){drawStampStroke(ctx,s,clip);return;}
   const n=s.pts.length;setupCtx(ctx,s.color,s.b);
   if(n===1){dotFor(ctx,s);return;}
   if(clip){const p=s.pts;for(let i=0;i<n;i++)if(pieceHit(clip,p,i,n))segFor(ctx,s,i);}
@@ -413,6 +722,24 @@ function shapePath(ctx,p){
   for(let i=0;i<n;i++){const q=p[i],r=p[(i+1)%n];ctx.quadraticCurveTo(q[0],q[1],(q[0]+r[0])/2,(q[1]+r[1])/2);}
   ctx.closePath();
 }
+// 塗りの形を塗る。塗りつぶしで作った形は輪っかが複数(穴は別の輪っか)なので、重なりの数で穴をあける
+function shapeFill(ctx,s){
+  ctx.beginPath();
+  if(s.cl){   // 塗りつぶしの形:ピクセルの境目をなぞった折れ線。角だけを少し(1.5px以内)丸めて、段々をなめらかにする(長い辺はまっすぐのまま)
+    const P=s.pts;let o=0;
+    for(const n of s.cl){
+      for(let k=0;k<n;k++){
+        const p=P[o+k],a=P[o+(k+n-1)%n],b=P[o+(k+1)%n];
+        const l1=Math.hypot(p[0]-a[0],p[1]-a[1])||1,l2=Math.hypot(b[0]-p[0],b[1]-p[1])||1,t1=Math.min(1.5,l1/2)/l1,t2=Math.min(1.5,l2/2)/l2;
+        const ax=p[0]+(a[0]-p[0])*t1,ay=p[1]+(a[1]-p[1])*t1;
+        if(k)ctx.lineTo(ax,ay);else ctx.moveTo(ax,ay);
+        ctx.quadraticCurveTo(p[0],p[1],p[0]+(b[0]-p[0])*t2,p[1]+(b[1]-p[1])*t2);
+      }
+      ctx.closePath();o+=n;
+    }
+    ctx.fill('evenodd');
+  }else{shapePath(ctx,s.pts);ctx.fill();}
+}
 function markBox(k){   // 消し跡の外枠(作り置き)
   if(k._bb)return k._bb;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const pl of k.l)for(const p of pl){const r=p[2]/2+1;if(p[0]-r<x0)x0=p[0]-r;if(p[1]-r<y0)y0=p[1]-r;if(p[0]+r>x1)x1=p[0]+r;if(p[1]+r>y1)y1=p[1]+r;}
@@ -455,11 +782,11 @@ function fadeToMarks(arr,keepOps){
 // 塗りの形と、消し跡のある線を描く
 function drawSpecial(ctx,s,clip){
   const a=s.a==null?1:s.a,ga=ctx.globalAlpha;
-  if(!s.m){ctx.fillStyle=s.color;ctx.globalAlpha=a;ctx.beginPath();shapePath(ctx,s.pts);ctx.fill();ctx.globalAlpha=ga;return;}   // 消し跡のない塗りは1回で塗るだけ
+  if(!s.m){ctx.fillStyle=s.color;ctx.globalAlpha=a;shapeFill(ctx,s);ctx.globalAlpha=ga;return;}   // 消し跡のない塗りは1回で塗るだけ
   // 消し跡があるとき:描く先と同じピクセルの並びの小さな下書き面に、本体→消し跡の順に描いてから重ねる
   const q=clipBox(bbOf(s),clip);if(!q)return;
   if(!marksHit(s,q)){   // 描き直す範囲に消し跡がかからなければ、ふつうに描く(速い)
-    if(s.b==='fill'){ctx.fillStyle=s.color;ctx.globalAlpha=a;ctx.beginPath();shapePath(ctx,s.pts);ctx.fill();ctx.globalAlpha=ga;}
+    if(s.b==='fill'){ctx.fillStyle=s.color;ctx.globalAlpha=a;shapeFill(ctx,s);ctx.globalAlpha=ga;}
     else drawStroke(ctx,{color:s.color,b:s.b,a:s.a,pts:s.pts,_bb:s._bb,_mw:s._mw},clip);
     return;
   }
@@ -471,7 +798,7 @@ function drawSpecial(ctx,s,clip){
   const w=x1-x0,h=y1-y0,T=scratch(w,h),c=T.cx;
   c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;c.clearRect(0,0,w,h);
   c.setTransform(M.a,M.b,M.c,M.d,M.e-x0,M.f-y0);
-  if(s.b==='fill'){c.fillStyle=s.color;c.beginPath();shapePath(c,s.pts);c.fill();}
+  if(s.b==='fill'){c.fillStyle=s.color;shapeFill(c,s);}
   else drawStrokeRaw(c,s,clip);
   c.globalCompositeOperation='destination-out';c.fillStyle='#000';
   for(const k of s.m){c.globalAlpha=k.a;c.beginPath();for(const pl of k.l)capsPath(c,pl,clip);c.fill();}   // 1回のなぞりは1回の塗りなので、重ねても1回ぶん
@@ -483,7 +810,7 @@ function drawStroke(ctx,s,clip,sc){   // sc = 下書き面の細かさ(画像の
   if(s.b==='fill'||s.m){drawSpecial(ctx,s,clip);return;}
   const a=s.a==null?1:s.a;
   if(a>=0.995){drawStrokeRaw(ctx,s,clip);return;}
-  if(s.b!=='air'&&s.b!=='pencil'){setupCtx(ctx,s.color,s.b);ctx.globalAlpha=a;fillStroke(ctx,s,clip);ctx.globalAlpha=1;return;}   // 鉛筆・エアブラシは重ね塗りの質感があるので下書き面を使う
+  if(s.b!=='air'&&s.b!=='pencil'&&!isStampB(s.b)){setupCtx(ctx,s.color,s.b);ctx.globalAlpha=a;fillStroke(ctx,s,clip);ctx.globalAlpha=1;return;}   // 鉛筆・エアブラシは重ね塗りの質感があるので下書き面を使う
   const q=clipBox(bbOf(s),clip);if(!q)return;
   const k=sc?1:gridK(),x0=Math.max(0,Math.floor(q[0]/k)*k),y0=Math.max(0,Math.floor(q[1]/k)*k),x1=Math.min(DOC_W,Math.ceil(q[2]/k)*k),y1=Math.min(DOC_H,Math.ceil(q[3]/k)*k);
   if(x1<=x0||y1<=y0)return;
@@ -500,6 +827,7 @@ function airLine(ctx,a,b,color){
 }
 // 描画中の「先端」だけをプレビュー(確定済み部分の続き+予測点)
 function drawTail(ctx,g,alpha){
+  if(isStampB(g.stroke.b)){stampTail(ctx,g.stroke,alpha);return;}
   const st=g.stroke,P=st.pts,n=P.length,pts=[];
   if(n>=2)pts.push([(P[n-2][0]+P[n-1][0])/2,(P[n-2][1]+P[n-1][1])/2,P[n-1][2]]);
   pts.push(P[n-1]);for(const q of g.pred||[])pts.push(q);
@@ -700,6 +1028,11 @@ function bakeWarp(strokes,b,q){
 /* ---------- 分割(部分消し・投げ縄の核) ---------- */
 function bbOf(s){
   if(s._bb)return s._bb;
+  if(isStampB(s.b)){const st=stampsOf(s);if(st&&st.length){   // スタンプは線から散らばるので、スタンプ全部の外枠
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(const q of st){const e=q[2]*0.71*Math.max(Math.abs(q[4]),Math.abs(q[5]))+1;if(q[0]-e<x0)x0=q[0]-e;if(q[1]-e<y0)y0=q[1]-e;if(q[0]+e>x1)x1=q[0]+e;if(q[1]+e>y1)y1=q[1]+e;}
+    s._mw=2*(s._mg+2);return s._bb=[x0,y0,x1,y1];
+  }}
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,mw=0;
   for(const p of s.pts){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];if(p[2]>mw)mw=p[2];}
   s._mw=mw;return s._bb=[x0-mw/2,y0-mw/2,x1+mw/2,y1+mw/2];
@@ -734,12 +1067,16 @@ const mk=(pts,st)=>cloneSt(st,pts);
 // 消しゴムの円が、線(塗りなら形の中かふち)にかかるか
 function strokeNear(s,x,y,r){
   if(s.b==='fade')return false;
+  if(isStampB(s.b)&&CB.has(s.b))return stampNear(s,x,y,r);
   const P=s.pts,n=P.length;
   if(s.b==='fill'){
-    if(n>=3&&inPoly(P,x,y))return true;
-    const rr=(r+1)*(r+1);
-    for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if(segDist2(x,y,a[0],a[1],b[0],b[1])<rr)return true;}
-    return false;
+    const cl=s.cl||[n],rr=(r+1)*(r+1);let inside=false,o=0;
+    for(const m of cl){
+      const L=P.slice(o,o+m);o+=m;
+      if(m>=3&&inPoly(L,x,y))inside=!inside;
+      for(let i=0;i<m;i++){const a=L[i],b=L[(i+1)%m];if(segDist2(x,y,a[0],a[1],b[0],b[1])<rr)return true;}
+    }
+    return inside;
   }
   if(n===1){const rr=r+P[0][2]/2;return (P[0][0]-x)**2+(P[0][1]-y)**2<rr*rr;}
   for(let i=1;i<n;i++){const rr=r+Math.max(P[i][2],P[i-1][2])/2;if(segDist2(x,y,P[i-1][0],P[i-1][1],P[i][0],P[i][1])<rr*rr)return true;}
@@ -752,7 +1089,7 @@ function eraseAt(layer,x,y,r,dirty,g){
   for(const s of layer.strokes){
     const bb=bbOf(s);
     if(x+r<bb[0]||x-r>bb[2]||y+r<bb[1]||y-r>bb[3]||s.b==='fade'){res.push(s);continue;}
-    if(s.b==='fill'){   // 塗りは形を切らずに、なぞった形で抜く(下の「消した形」)
+    if(s.b==='fill'||isStampB(s.b)){   // 塗りと読み込んだブラシは形を切らずに、なぞった形で抜く(下の「消した形」)
       if(g&&!hitFill&&!g.eop&&strokeNear(s,x,y,r))hitFill=true;
       res.push(s);continue;
     }
@@ -882,14 +1219,14 @@ function finishLasso(path){
   if(poly.length<3)return;
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const p of poly){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
-  const l=activeLayer();if(!l||!l.visible)return;
+  const l=activeLayer();if(!l||!shown(l)){if(l&&l.visible)toast('このレイヤーは不透明度が0%です');return;}
   const pred=(x,y)=>inPoly(poly,x,y);
   const grabbed=[],rest=[],old0=l.strokes,rr=[],gi=[];let mwMax=0;
   for(let si=0;si<old0.length;si++){
     const s=old0[si],bb=bbOf(s);
     if(bb[2]<x0||bb[0]>x1||bb[3]<y0||bb[1]>y1||s.b==='fade'){rest.push(s);continue;}
     if(s._mw>mwMax)mwMax=s._mw;
-    if(s.b==='fill'){let k=0;for(const p of s.pts)if(pred(p[0],p[1]))k++;if(k*2>=s.pts.length){grabbed.push(s);gi.push(si);strokeRects(s,rr);}else rest.push(s);continue;}
+    if(s.b==='fill'||isStampB(s.b)){let k=0;for(const p of s.pts)if(pred(p[0],p[1]))k++;if(k*2>=s.pts.length){grabbed.push(s);gi.push(si);strokeRects(s,rr);}else rest.push(s);continue;}
     const sp=splitStroke(s,pred);
     for(const o of sp.ins){grabbed.push(mk(o,s));gi.push(si);}
     if(!sp.ins.length)rest.push(s);else{for(const o of sp.out)rest.push(mk(o,s));rangeRects(s,sp.lo-2,sp.hi+1,rr);}
@@ -919,7 +1256,8 @@ function finishLasso(path){
 let hiKey='',hiTimer=0,hiJob=null,hiAny=false,hiScr=null,hiScx=null,hiMoved=0;
 const hiKeyNow=()=>view.s+'|'+view.r+'|'+view.x+'|'+view.y+'|'+VW+'|'+VH+'|'+dpr+'|'+RS+'|'+DOC_W+'|'+DOC_H;
 const needHi=()=>view.s*dpr>RS*1.25;
-const hiWant=l=>!isImg(l)&&l.visible&&l.strokes.length>0;
+const shown=l=>l.visible&&l.opacity>0;   // 非表示か不透明度0%のレイヤーは、描くことも高精細の面を作ることもしない
+const hiWant=l=>!isImg(l)&&shown(l)&&l.strokes.length>0;
 const hiOk=l=>{const h=l.hi;return !!h&&h.ok&&h.key===hiKey&&h.src===l.strokes;};
 function hiStop(){clearTimeout(hiTimer);hiTimer=0;if(hiJob){clearTimeout(hiJob.t);hiJob=null;}}
 function hiFree(){hiStop();for(const l of layers)l.hi=null;hiScr=hiScx=null;hiAny=false;}
@@ -945,7 +1283,7 @@ function drawStrokeHi(cx,s,clip){
   if(s.b==='fill'||s.m){drawSpecial(cx,s,clip);return;}
   const a=s.a==null?1:s.a;
   if(a>=0.995){drawStrokeRaw(cx,s,clip);return;}
-  if(s.b!=='air'&&s.b!=='pencil'){setupCtx(cx,s.color,s.b);cx.globalAlpha=a;fillStroke(cx,s,clip);cx.globalAlpha=1;return;}
+  if(s.b!=='air'&&s.b!=='pencil'&&!isStampB(s.b)){setupCtx(cx,s.color,s.b);cx.globalAlpha=a;fillStroke(cx,s,clip);cx.globalAlpha=1;return;}
   const b=clipBox(bbOf(s),clip);if(!b)return;
   const W=cx.canvas.width,H=cx.canvas.height,cs=[d2s(b[0],b[1]),d2s(b[2],b[1]),d2s(b[0],b[3]),d2s(b[2],b[3])];
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -1048,7 +1386,7 @@ function selSharp(){
 /* ---------- 描画ループ ---------- */
 const themeBg='#1b1b1e',selCol='#5aa9ff',themeFg='#ececf0';
 let drawReq=false;
-function requestDraw(){if(!drawReq){drawReq=true;requestAnimationFrame(draw);}}
+function requestDraw(){if(!drawReq){drawReq=true;requestAnimationFrame(draw);}if(bkOn())bkSoon(150);}
 const cursor={x:0,y:0,show:false};
 let lassoPath=null;
 function boxCorners(b){
@@ -1080,7 +1418,7 @@ function paintPaper(c){
   c.fillStyle='rgba(0,0,0,.14)';c.fillRect(-10,-4,DOC_W+20,DOC_H+20);c.fillStyle='rgba(0,0,0,.2)';c.fillRect(-4,-2,DOC_W+8,DOC_H+8);c.fillStyle='#fff';c.fillRect(0,0,DOC_W,DOC_H);
 }
 function paintLayer(c,l,noSel,noHi){
-  if(!l.visible)return;
+  if(!shown(l))return;
   c.globalAlpha=l.opacity;
   if(isImg(l)){const b=l.box;c.save();c.translate(b.cx,b.cy);c.rotate(b.rot);c.drawImage(l.src,-b.w/2,-b.h/2,b.w,b.h);c.restore();c.globalAlpha=1;return;}
   if(!noHi&&hiOk(l)){c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(l.hi.cv,0,0);c.restore();}   // 拡大中は、画面の解像度で描き直した絵を使う
@@ -1212,7 +1550,7 @@ let ringD=0;
 function ringHide(){ring.style.display='none';}
 function ringMove(e){
   const t=state.tool;
-  if(!(t==='pen'||isEraserTool(t))||(t==='pen'&&state.brush==='fill')||isImg(activeLayer())||$('#gallery').classList.contains('show')){ringHide();return;}
+  if(!(t==='pen'||isEraserTool(t))||(t==='pen'&&(state.brush==='fill'||state.brush==='bucket'))||isImg(activeLayer())||$('#gallery').classList.contains('show')){ringHide();return;}
   const pv=gesture&&e.getPredictedEvents&&e.getPredictedEvents(),evs=e.getCoalescedEvents&&e.getCoalescedEvents(),q=(pv&&pv.length)?pv[0]:((evs&&evs.length)?evs[evs.length-1]:e);
   // ガイドの大きさ = 実際に引かれる線(消す範囲)の太さ。拡大すると線と同じだけ大きくなる
   let w=state.size[sizeKey(t)];
@@ -1245,6 +1583,7 @@ function pf(e,brush,size,prevW,hist){
   else if(brush==='fude')f=0.1+0.9*Math.pow(Math.min(1,q/0.8),1.4);
   else if(brush==='pencil')f=0.45+0.55*Math.min(1,q/0.8);
   else f=0.12+0.88*Math.pow(Math.min(1,q/0.8),0.85);
+  if(isStampB(brush)){const d=CB.get(brush),ps=d?d.p.pressSize:0.5;f=1-ps+ps*f;}   // 読み込んだブラシは、ブラシの設定どおりに筆圧で大きさを変える
   let w=size*f;
   if(prevW){
     w=prevW*0.6+w*0.4;
@@ -1291,7 +1630,7 @@ function pickAt(x,y){
   const ox=x,oy=y;x=Math.floor(x*RS);y=Math.floor(y*RS);
   let r=255,g=255,b=255;
   for(const l of layers){
-    if(!l.visible)continue;
+    if(!shown(l))continue;
     const d=isImg(l)?pickImg(l,ox,oy):l.ctx.getImageData(x,y,1,1).data,a=d[3]/255*l.opacity;
     if(a<=0)continue;
     r=r*(1-a)+d[0]*a;g=g*(1-a)+d[1]*a;b=b*(1-a)+d[2]*a;
@@ -1314,6 +1653,7 @@ function startGesture(e,sx,sy){
   const al0=activeLayer();
   if(isImg(al0)&&(tool==='pen'||isEraserTool(tool)||tool==='lasso')){
     if(!al0.visible){toast('このレイヤーは非表示です');return;}
+    if(al0.opacity<=0){toast('このレイヤーは不透明度が0%です');return;}
     const h=hitHandle(sx,sy,al0.box);
     if(!h){toast('画像レイヤーを選んでいます。描くときは、別のレイヤーを選んでください');return;}
     gesture={id:e.pointerId,type,mode:'ximg',kind:h,p0:d,box0:{...al0.box},layer:al0};cap(e);return;
@@ -1330,11 +1670,15 @@ function startGesture(e,sx,sy){
   if(sel)commitSelection(true);
   const l=activeLayer();
   if(!l||!l.visible){toast('このレイヤーは非表示です');return;}
+  if(l.opacity<=0){toast('このレイヤーは不透明度が0%なので、描いても見えません');return;}
   cap(e);
-  if(tool==='pen'){
+  if(tool==='pen'&&state.brush==='bucket'){   // 塗りつぶし:動かさずに離したら塗る
+    gesture={id:e.pointerId,type,mode:'bucket',d,sx,sy,moved:false};
+  }else if(tool==='pen'){
     const ph=[],bk=state.brush,isF=bk==='fill',w=isF?1:pf(e,bk,state.size[bk],0,ph);
     const al=state.alpha[bk]/100;
     const st={color:state.color,b:bk,a:al,pts:[[d[0],d[1],w]]};
+    if(isStampB(bk))st.sd=(Math.random()*2147483647)|0;   // スタンプのばらつきの種
     gesture={id:e.pointerId,type,mode:'draw',stroke:st,layer:l,sm:[d[0],d[1]],lastW:w,ph,bk,pred:[]};
     addRecent(state.color);
     gesture.fc=buildFastCache(l,true);
@@ -1424,10 +1768,37 @@ function fadeRestore(l,hint,dir){
   if(hiCur0&&q&&q.key===hiKey){const x=h.cx;x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.clearRect(q.x,q.y,q.cv.width,q.cv.height);x.drawImage(q.cv,q.x,q.y);x.restore();h.src=l.strokes;}
   return true;
 }
+// ペンの点のうち、手(指の関節や手のひら)の位置が混ざったものを取り除く
+// iPad の Safari では、細かい点(getCoalescedEvents)にどの指・ペンの点かの印が付いていないことがあり、
+// ペン先と手が両方画面に触れていると、手の位置がペンの線に混ざって長い直線になる
+function cleanPoints(g,e){
+  const [ex,ey]=pos(e),evs=(e.getCoalescedEvents&&e.getCoalescedEvents())||[];
+  if(!g.ls){g.ls=[ex,ey];g.lt=e.timeStamp;}
+  const [lx,ly]=g.ls,seg=Math.hypot(ex-lx,ey-ly),lim=seg*1.5+40;
+  const out=[];
+  for(const c of evs){
+    if(typeof c.pointerId==='number'&&c.pointerId!==0&&c.pointerId!==e.pointerId)continue;   // 別の指・ペンの点
+    if(c.pointerType&&c.pointerType!==e.pointerType)continue;
+    const [cx,cy]=pos(c);
+    if(Math.hypot(cx-lx,cy-ly)+Math.hypot(cx-ex,cy-ey)>lim)continue;   // 前の点から今の点までの道すじから大きく外れた点
+    out.push(c);
+  }
+  if(!out.length||out[out.length-1]!==e){const [qx,qy]=out.length?pos(out[out.length-1]):[NaN,NaN];if(qx!==ex||qy!==ey)out.push(e);}
+  if(e.pointerType!=='pen')return out;
+  // ペンが一瞬でとても遠くに飛んだ点は、手が触れた位置とみなして使わない(本当に速く動かした場合は、時間がたてば受け入れる)
+  const ok=[];
+  for(const c of out){
+    const [cx,cy]=pos(c),t=c.timeStamp||e.timeStamp,dt=Math.max(4,t-g.lt),dd=Math.hypot(cx-g.ls[0],cy-g.ls[1]);
+    if(dd>60+8*dt)continue;
+    g.ls=[cx,cy];g.lt=Math.max(g.lt,t);ok.push(c);
+  }
+  return ok;
+}
 function moveGesture(e){
   const g=gesture;if(!g)return;
-  const evs=(e.getCoalescedEvents&&e.getCoalescedEvents())||[];
-  const list=evs.length?evs:[e];
+  if(g.mode==='bucket'){const [x,y]=pos(e);if(Math.hypot(x-g.sx,y-g.sy)>16)g.moved=true;return;}
+  const list=cleanPoints(g,e);
+  if(e.pointerType!=='pen'){const [ex,ey]=pos(e);g.ls=[ex,ey];g.lt=e.timeStamp;}
   for(const ev of list){
     const [sx,sy]=pos(ev),d=s2d(sx,sy);
     if(g.mode==='draw'){
@@ -1492,8 +1863,367 @@ function xformMove(d){
   }
   sel.M=D;sel.live=live;
 }
+/* ---------- 塗りつぶし ----------
+   見えているレイヤー全部を重ねた絵で、タップした場所の色とちがうところを「壁」(線)とみなし、壁に囲まれた範囲を塗る。
+   隙間ふさぎ:壁から G 以内も壁とみなして範囲を決め(細い隙間はふさがる)、そのあと壁ぎわまで広げ直す。
+   広げ直すときは、内側と外側から同時に広げて先に着いたほうのものにするので、隙間の中では真ん中で止まって外へもれない。
+   結果は形(なげなわ塗りと同じ「塗り」)にするので、消しゴム・投げ縄・戻す・書き出しがそのまま使える */
+const BK_TOL=40,BK_SOFT=170;   // 壁とみなす色の差 / 線のふちのやわらかいところ(ここまでは塗りを少し入れ込む)
+/* 見えている絵を重ねたピクセルを覚えておく(タップのたびに全部作り直さない)。
+   線が足された・消された・戻したときは、その線のまわりだけを重ね直す。塗りつぶしを選んでいる間、手が空いたときに先に用意しておく */
+var bkC=null,bkTm=0,bkBuf=null;   // var:読み込みの途中で呼ばれても大丈夫なように
+function bkOn(){return state.tool==='pen'&&state.brush==='bucket';}
+function bkWS(){return Math.min(1,Math.sqrt(3.2e6/(DOC_W*DOC_H)));}
+function bkSigNow(){
+  const ls=[];
+  for(const L of layers){
+    if(!shown(L))continue;
+    if(isImg(L)){const b=L.box;ls.push({L,op:L.opacity,s:null,img:[L.src,b.cx,b.cy,b.w,b.h,b.rot]});}
+    else ls.push({L,op:L.opacity,s:L.strokes,img:null});
+  }
+  return {dw:DOC_W,dh:DOC_H,ls};
+}
+function bkSame(a,b){
+  if(!a||a.dw!==b.dw||a.dh!==b.dh||a.ls.length!==b.ls.length)return false;
+  for(let i=0;i<a.ls.length;i++){
+    const p=a.ls[i],q=b.ls[i];if(p.L!==q.L||p.op!==q.op||p.s!==q.s||!!p.img!==!!q.img)return false;
+    if(p.img)for(let k=0;k<6;k++)if(p.img[k]!==q.img[k])return false;
+  }
+  return true;
+}
+// 2つの線の並びでちがう線の外枠を R に足す。同じ線の順番が入れ替わっていたら false
+function bkDiff(A,B,R){
+  const add=s=>{const b=bbOf(s);if(b[0]-4<R[0])R[0]=b[0]-4;if(b[1]-4<R[1])R[1]=b[1]-4;if(b[2]+4>R[2])R[2]=b[2]+4;if(b[3]+4>R[3])R[3]=b[3]+4;};
+  const na=A.length,nb=B.length;
+  if(nb>=na){let pre=true;for(let i=0;i<na;i++)if(A[i]!==B[i]){pre=false;break;}if(pre){for(let i=na;i<nb;i++)add(B[i]);return true;}}   // 足されただけ
+  else{let pre=true;for(let i=0;i<nb;i++)if(A[i]!==B[i]){pre=false;break;}if(pre){for(let i=nb;i<na;i++)add(A[i]);return true;}}        // 後ろが消えただけ(戻す)
+  const sa=new Set(A),sb=new Set(B);let j=0;
+  for(const s of B){
+    if(!sa.has(s)){add(s);continue;}
+    while(j<na&&A[j]!==s){if(sb.has(A[j]))return false;add(A[j]);j++;}
+    if(j>=na)return false;j++;
+  }
+  for(;j<na;j++){if(sb.has(A[j]))return false;add(A[j]);}
+  return true;
+}
+function bkDraw(o,C,x,y,w,h){   // 重ねた絵の (x,y,w,h) の部分を o に描く
+  o.fillStyle='#fff';o.fillRect(0,0,w,h);o.imageSmoothingEnabled=true;o.imageSmoothingQuality='medium';
+  for(const L of layers){
+    if(!shown(L))continue;o.globalAlpha=L.opacity;
+    if(isImg(L)){const b=L.box;o.setTransform(C.W/DOC_W,0,0,C.H/DOC_H,-x,-y);o.translate(b.cx,b.cy);o.rotate(b.rot);o.drawImage(L.src,-b.w/2,-b.h/2,b.w,b.h);o.setTransform(1,0,0,1,0,0);}
+    else{const kx=L.canvas.width/C.W,ky=L.canvas.height/C.H;o.drawImage(L.canvas,x*kx,y*ky,w*kx,h*ky,0,0,w,h);}
+  }
+  o.globalAlpha=1;
+}
+function bkPaint(C,x,y,w,h){   // 一部だけ重ね直す
+  if(w<=0||h<=0)return;
+  const c=document.createElement('canvas');c.width=w;c.height=h;const o=c.getContext('2d');
+  bkDraw(o,C,x,y,w,h);
+  const d=new Uint32Array(o.getImageData(0,0,w,h).data.buffer),p=C.p32,W=C.W;
+  for(let j=0;j<h;j++)p.set(d.subarray(j*w,j*w+w),(y+j)*W+x);
+  c.width=c.height=0;
+  const D=C.dm;if(D){const r=D.dirty;D.dirty=r?[Math.min(r[0],x),Math.min(r[1],y),Math.max(r[2],x+w),Math.max(r[3],y+h)]:[x,y,x+w,y+h];}   // 覚えている距離は、ここだけ計算し直しが要る
+}
+function bkFull(C){
+  const c=document.createElement('canvas');c.width=C.W;c.height=C.H;const o=c.getContext('2d');
+  bkDraw(o,C,0,0,C.W,C.H);
+  C.p32=new Uint32Array(o.getImageData(0,0,C.W,C.H).data.buffer);
+  c.width=c.height=0;
+}
+function bkCatch(C,sig){   // 前に覚えたときから変わったところだけ重ね直す。できなければ false
+  const a=C.sig;if(!a||a.dw!==sig.dw||a.dh!==sig.dh||a.ls.length!==sig.ls.length)return false;
+  const R=[1e9,1e9,-1e9,-1e9];
+  for(let i=0;i<sig.ls.length;i++){
+    const p=a.ls[i],q=sig.ls[i];
+    if(p.L!==q.L||p.op!==q.op||!!p.img!==!!q.img)return false;
+    if(p.img){for(let k=0;k<6;k++)if(p.img[k]!==q.img[k])return false;continue;}
+    if(p.s!==q.s&&!bkDiff(p.s,q.s,R))return false;
+  }
+  if(R[0]<=R[2]){
+    const kx=C.W/DOC_W,ky=C.H/DOC_H,x0=Math.max(0,Math.floor(R[0]*kx)-1),y0=Math.max(0,Math.floor(R[1]*ky)-1),x1=Math.min(C.W,Math.ceil(R[2]*kx)+1),y1=Math.min(C.H,Math.ceil(R[3]*ky)+1);
+    if(x1>x0&&y1>y0){if((x1-x0)*(y1-y0)>C.W*C.H*0.5)return false;bkPaint(C,x0,y0,x1-x0,y1-y0);}
+  }
+  return true;
+}
+function bkGet(){
+  const ws=bkWS(),W=Math.max(1,Math.round(DOC_W*ws)),H=Math.max(1,Math.round(DOC_H*ws)),sig=bkSigNow();
+  if(bkC&&(bkC.W!==W||bkC.H!==H))bkC=null;
+  if(bkC&&!bkSame(bkC.sig,sig)&&!bkCatch(bkC,sig))bkC=null;
+  if(!bkC){bkC={W,H,sig:null,p32:null};bkFull(bkC);}
+  bkC.sig=layers.some(L=>shown(L)&&bgBusy(L))?null:sig;   // 裏で描き直し中のレイヤーがあるときは、次に作り直す
+  return bkC;
+}
+function bkSoon(ms){   // 手が空いたら、重ねた絵を用意しておく
+  clearTimeout(bkTm);
+  bkTm=setTimeout(()=>{
+    bkTm=0;if(!bkOn()||!layers.length||$('#gallery').classList.contains('show'))return;if(gesture){bkSoon(300);return;}
+    const C=bkGet();
+    bkTm=setTimeout(()=>{   // 続けて、紙の白を基準にした距離も用意(1回の待ち時間を短くするため分けて行う)
+      bkTm=0;if(!bkOn()||C!==bkC||!C.sig)return;if(gesture){bkSoon(300);return;}
+      if(!bkDMGet(C,0xffffff))bkDMMake(C,0xffffff);   // 紙の白の分
+    },30);
+  },ms);
+}
+function bkClear(a,W,H){   // 前回使った範囲だけ 0 に戻す(紙全体を毎回消すより速い)
+  const D=bkBuf.ownD;bkBuf.ownD=null;
+  if(!D||D.buf!==a.buffer||D.W!==W){new Uint8Array(a.buffer).fill(0);return;}   // 大きさが変わったときは入れ物ごと消す(前の残りが外に残らないように)
+  const x0=Math.max(0,D.x0),x1=Math.min(W-1,D.x1),y0=Math.max(0,D.y0),y1=Math.min(H-1,D.y1);
+  for(let y=y0;y<=y1;y++)a.fill(0,y*W+x0,y*W+x1+1);
+}
+function bkArr(k,T,n){   // 計算用の入れ物を使い回す
+  if(!bkBuf)bkBuf={};let a=bkBuf[k];
+  if(!a||a.length<n)a=bkBuf[k]=new T(n);
+  return a.subarray(0,n);
+}
+/* 「壁からの距離」を求める:タップした場所の色(r0,g0,b0)との差が大きいところが壁。(ox,oy,W,H)の範囲だけ計算して diff/dist に入れる
+   距離は 3=1ピクセル、斜め4 で、255(85ピクセル)で打ち止め */
+function bkDistCalc(p32,W0,ox,oy,W,H,r0,g0,b0,diff,dist){
+  for(let y=0;y<H;y++){
+    let i=y*W,j=(y+oy)*W0+ox;const e=i+W;
+    for(;i<e;i++,j++){
+      const v=p32[j];let d=(v&255)-r0,t=((v>>>8)&255)-g0;if(d<0)d=-d;if(t<0)t=-t;if(t>d)d=t;t=((v>>>16)&255)-b0;if(t<0)t=-t;if(t>d)d=t;
+      diff[i]=d;dist[i]=d>BK_TOL?0:255;
+    }
+  }
+  let i,u,d,c;
+  for(i=1;i<W;i++){d=dist[i];if(d){c=dist[i-1]+3;if(c<d)dist[i]=c;}}
+  for(let y=1;y<H;y++){
+    i=y*W;u=i-W;d=dist[i];
+    if(d){c=dist[u]+3;if(c<d)d=c;if(W>1){c=dist[u+1]+4;if(c<d)d=c;}dist[i]=d;}
+    if(W<2)continue;
+    const e=i+W-1;
+    for(i++,u++;i<e;i++,u++){
+      d=dist[i];if(!d)continue;
+      c=dist[i-1]+3;if(c<d)d=c;c=dist[u]+3;if(c<d)d=c;c=dist[u-1]+4;if(c<d)d=c;c=dist[u+1]+4;if(c<d)d=c;
+      dist[i]=d;
+    }
+    d=dist[i];if(d){c=dist[i-1]+3;if(c<d)d=c;c=dist[u]+3;if(c<d)d=c;c=dist[u-1]+4;if(c<d)d=c;dist[i]=d;}
+  }
+  {const r=(H-1)*W;for(i=r+W-2;i>=r;i--){d=dist[i];if(d){c=dist[i+1]+3;if(c<d)dist[i]=c;}}}
+  for(let y=H-2;y>=0;y--){
+    i=y*W+W-1;u=i+W;d=dist[i];
+    if(d){c=dist[u]+3;if(c<d)d=c;if(W>1){c=dist[u-1]+4;if(c<d)d=c;}dist[i]=d;}
+    if(W<2)continue;
+    const e=y*W;
+    for(i--,u--;i>e;i--,u--){
+      d=dist[i];if(!d)continue;
+      c=dist[i+1]+3;if(c<d)d=c;c=dist[u]+3;if(c<d)d=c;c=dist[u+1]+4;if(c<d)d=c;c=dist[u-1]+4;if(c<d)d=c;
+      dist[i]=d;
+    }
+    d=dist[i];if(d){c=dist[i+1]+3;if(c<d)d=c;c=dist[u]+3;if(c<d)d=c;c=dist[u+1]+4;if(c<d)d=c;dist[i]=d;}
+  }
+}
+/* 紙全体の「壁からの距離」を、紙の白を基準にした分だけ覚えておく(白いところを塗ることが一番多いので)。絵が変わったところは、そのまわりだけ計算し直す */
+const BK_MG=88;   // 距離の打ち止め(85ピクセル)より少し広く
+function bkDMGet(C,rgb){
+  const D=C.dm;if(!D||D.rgb!==rgb)return null;
+  if(D.dirty){
+    const [x0,y0,x1,y1]=D.dirty,W0=C.W,H0=C.H;D.dirty=null;
+    const ox=Math.max(0,x0-2*BK_MG),oy=Math.max(0,y0-2*BK_MG),W=Math.min(W0,x1+2*BK_MG)-ox,H=Math.min(H0,y1+2*BK_MG)-oy;
+    if(W*H>W0*H0*0.6)bkDistCalc(C.p32,W0,0,0,W0,H0,rgb&255,(rgb>>>8)&255,(rgb>>>16)&255,D.diff,D.dist);
+    else{
+      const td=bkArr('tdiff',Uint8Array,W*H),tt=bkArr('tdist',Uint8Array,W*H);
+      bkDistCalc(C.p32,W0,ox,oy,W,H,rgb&255,(rgb>>>8)&255,(rgb>>>16)&255,td,tt);
+      const ix0=Math.max(0,x0-BK_MG),iy0=Math.max(0,y0-BK_MG),ix1=Math.min(W0,x1+BK_MG),iy1=Math.min(H0,y1+BK_MG),iw=ix1-ix0;   // 変わりうるのはこの内側だけ
+      for(let y=iy0;y<iy1;y++){const a=(y-oy)*W+(ix0-ox),b=y*W0+ix0;D.diff.set(td.subarray(a,a+iw),b);D.dist.set(tt.subarray(a,a+iw),b);}
+    }
+  }
+  return D;
+}
+function bkDMMake(C,rgb){   // 紙全体を計算して覚える
+  const N0=C.W*C.H;let D=C.dm;
+  if(!D)D=C.dm={rgb,diff:new Uint8Array(N0),dist:new Uint8Array(N0),dirty:null};
+  D.rgb=rgb;D.dirty=null;
+  bkDistCalc(C.p32,C.W,0,0,C.W,C.H,rgb&255,(rgb>>>8)&255,(rgb>>>16)&255,D.diff,D.dist);
+  return D;
+}
+/* 塗る範囲を求める。紙全体の距離を覚えていればそれを使う。なければタップした場所のまわりだけで計算し、範囲が端に届いたら広げてやり直す
+   (囲まれた小さな範囲なら、紙全体を調べずに済むので速い) */
+function bucketRegion(C,sx0,sy0){
+  const p32=C.p32,W0=C.W,H0=C.H,v0=p32[sy0*W0+sx0],r0=v0&255,g0=(v0>>>8)&255,b0=(v0>>>16)&255,rgb=v0&0xffffff;
+  let half=160,ox=0,oy=0,W=0,H=0,diff=null,dist=null,own=null;
+  const setWin=()=>{
+    ox=Math.max(0,sx0-half);oy=Math.max(0,sy0-half);W=Math.min(W0,sx0+half+1)-ox;H=Math.min(H0,sy0+half+1)-oy;
+    own=bkArr('own',Uint8Array,W*H);
+    if(W===W0&&H===H0&&rgb===0xffffff){const D=bkDMMake(C,rgb);diff=D.diff;dist=D.dist;return;}   // 紙の白で紙全体になったら、次からも使えるように覚える
+    diff=bkArr('diff',Uint8Array,W*H);dist=bkArr('dist',Uint8Array,W*H);
+    bkDistCalc(p32,W0,ox,oy,W,H,r0,g0,b0,diff,dist);
+  };
+  const isFull=()=>W===W0&&H===H0;
+  {const D=bkDMGet(C,rgb);if(D){W=W0;H=H0;diff=D.diff;dist=D.dist;own=bkArr('own',Uint8Array,W*H);}else setWin();}
+  // 1) ふさいだ状態で、タップした場所から広がる範囲(4方向・横一列ずつ)。
+  //    quick=true:紙のふちに届いた時点でやめる(隙間ふさぎを広げて試すとき用)。範囲の端に近づいたら null(広げてやり直す)
+  //    残りの仕上げ(壁ぎわまで広げ直す)は fin() で行う。もれて捨てる結果には仕上げをしない
+  const run=(G,quick)=>{
+    const sx=sx0-ox,sy=sy0-oy,seed=sy*W+sx;
+    let G3=Math.round(G*3);
+    if(dist[seed]<=G3)G3=Math.max(0,dist[seed]-1);   // タップした場所が壁に近いときは、そこだけふさぐ幅を小さくする
+    const g=Math.ceil(G3/3),m=g+4,M=m+g+3;
+    const L0=ox>0?M:-1,R0=ox+W<W0?W-1-M:W,T0=oy>0?M:-1,B0=oy+H<H0?H-1-M:H;
+    bkClear(own,W,H);
+    let touch=false,fx0=sx,fx1=sx,fy0=sy,fy1=sy,area=0;
+    const st=[sx,sy];
+    while(st.length){
+      const y=st.pop(),x=st.pop(),row=y*W;if(own[row+x]||dist[row+x]<=G3)continue;
+      let xl=x,xr=x;while(xl>0&&!own[row+xl-1]&&dist[row+xl-1]>G3)xl--;while(xr<W-1&&!own[row+xr+1]&&dist[row+xr+1]>G3)xr++;
+      if(xl<L0||xr>R0||y<T0||y>B0){bkBuf.ownD={buf:own.buffer,W,x0:fx0,y0:fy0,x1:fx1,y1:fy1};return null;}
+      own.fill(1,row+xl,row+xr+1);area+=xr-xl+1;
+      if(xl<fx0)fx0=xl;if(xr>fx1)fx1=xr;if(y<fy0)fy0=y;if(y>fy1)fy1=y;
+      if(!touch&&((xl===0&&ox===0)||(xr===W-1&&ox+W===W0)||(y===0&&oy===0)||(y===H-1&&oy+H===H0))){touch=true;if(quick){bkBuf.ownD={buf:own.buffer,W,x0:fx0,y0:fy0,x1:fx1,y1:fy1};return {G,touch,area};}}
+      for(let t=0;t<2;t++){   // 上下の列:広げられるひと続きごとに1つだけ積む
+        const ny=t?y+1:y-1;if(ny<0||ny>=H)continue;const r2=ny*W;
+        for(let k=xl;k<=xr;k++){
+          let j=r2+k;if(own[j]||dist[j]<=G3)continue;
+          st.push(k,ny);
+          for(k++,j++;k<=xr&&!own[j]&&dist[j]>G3;k++,j++);
+        }
+      }
+    }
+    const X0=Math.max(0,fx0-m),X1=Math.min(W-1,fx1+m),Y0=Math.max(0,fy0-m),Y1=Math.min(H-1,fy1+m);
+    bkBuf.ownD={buf:own.buffer,W,x0:X0,y0:Y0,x1:X1,y1:Y1};   // 次に消すのはこの範囲だけでよい
+    const fin=()=>{
+      // ここから先は、範囲のまわり(ふさいだ幅+少し)だけを見る
+      const q=bkArr('q',Int32Array,(X1-X0+1)*(Y1-Y0+1));
+      let cnt=area,qh=0,qt=0;
+      // 2) 壁ぎわまで広げ直す:内側(1)と外側(2)から同時に広げる。隙間の中では真ん中でぶつかって止まる
+      if(G3>0){
+        for(let y=Y0;y<=Y1;y++)for(let x=X0,i=y*W+X0;x<=X1;x++,i++){
+          const d=dist[i];if(d===0||d>G3)continue;
+          let lab=0,j;
+          j=i-1;if(x>0&&dist[j]>G3){lab=own[j]?1:2;}
+          j=i+1;if(lab!==2&&x<W-1&&dist[j]>G3){lab=own[j]?1:2;}
+          j=i-W;if(lab!==2&&y>0&&dist[j]>G3){lab=own[j]?1:2;}
+          j=i+W;if(lab!==2&&y<H-1&&dist[j]>G3){lab=own[j]?1:2;}
+          if(lab){own[i]=lab;q[qt++]=i;if(lab===1)cnt++;}
+        }
+        let steps=g+2,end=qt;
+        const lo=Y0*W,hi=Y1*W+X1;
+        while(qh<qt&&steps>0){
+          const i=q[qh++],lab=own[i],x=i%W;let j,d;
+          j=i-1;if(x>X0&&!own[j]){d=dist[j];if(d!==0&&d<=G3){own[j]=lab;q[qt++]=j;if(lab===1)cnt++;}}
+          j=i+1;if(x<X1&&!own[j]){d=dist[j];if(d!==0&&d<=G3){own[j]=lab;q[qt++]=j;if(lab===1)cnt++;}}
+          j=i-W;if(j>=lo&&!own[j]){d=dist[j];if(d!==0&&d<=G3){own[j]=lab;q[qt++]=j;if(lab===1)cnt++;}}
+          j=i+W;if(j<=hi&&!own[j]){d=dist[j];if(d!==0&&d<=G3){own[j]=lab;q[qt++]=j;if(lab===1)cnt++;}}
+          if(qh===end){steps--;end=qt;}
+        }
+      }
+      // 3) 線のふちのやわらかいところへ2ピクセルまで入れ込む(下のレイヤーに塗っても白いすき間が出ないように)
+      qt=0;
+      for(let y=Y0;y<=Y1;y++)for(let x=X0,i=y*W+X0;x<=X1;x++,i++){
+        if(dist[i]!==0||diff[i]>BK_SOFT)continue;
+        if((x>0&&own[i-1]===1)||(x<W-1&&own[i+1]===1)||(y>0&&own[i-W]===1)||(y<H-1&&own[i+W]===1))q[qt++]=i;
+      }
+      for(let t=0;t<qt;t++)own[q[t]]=1;cnt+=qt;
+      const n1=qt;
+      for(let t=0;t<n1;t++){
+        const i=q[t],x=i%W,y=(i-x)/W;let j;
+        j=i-1;if(x>X0&&own[j]!==1&&dist[j]===0&&diff[j]<=BK_SOFT){own[j]=1;cnt++;}
+        j=i+1;if(x<X1&&own[j]!==1&&dist[j]===0&&diff[j]<=BK_SOFT){own[j]=1;cnt++;}
+        j=i-W;if(y>Y0&&own[j]!==1&&dist[j]===0&&diff[j]<=BK_SOFT){own[j]=1;cnt++;}
+        j=i+W;if(y<Y1&&own[j]!==1&&dist[j]===0&&diff[j]<=BK_SOFT){own[j]=1;cnt++;}
+      }
+      return {G,area:cnt,touch,box:[X0,Y0,X1,Y1],own,W,H,ox,oy};
+    };
+    return {G,touch,area,fin};
+  };
+  const attempt=(G,quick)=>{for(;;){const r=run(G,quick);if(r)return r;half*=2;setWin();}};
+  return {attempt,isFull,goFull(){if(!isFull()){half=1e9;setWin();}},own:()=>own};
+}
+// 塗る範囲(own が 1 のピクセル)のふちをたどって、輪っか(穴は別の輪っか)の折れ線にする。曲がり角だけを点にする
+function bucketLoops(own,W,H,box,ox,oy){
+  const [x0,y0,x1,y1]=box,mk=bkArr('mk',Uint8Array,W*H);for(let y=y0;y<=y1;y++)mk.fill(0,y*W+x0,y*W+x1+1);   // ふちの印は範囲の中にしか付かない   // mk:たどり終えたふち(上1・右2・下4・左8)
+  const IN=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&own[y*W+x]===1,lim=4*(x1-x0+2)*(y1-y0+2);
+  const loops=[];
+  for(let y=y0;y<=y1;y++)for(let x=x0,i=y*W+x0;x<=x1;x++,i++){
+    if(own[i]!==1||(mk[i]&1)||(y>0&&own[i-W]===1))continue;
+    // 中を右手に見ながら、ふちを1つずつ進む(0=右 1=下 2=左 3=上)
+    const L=[];let vx=x,vy=y,d=0,pd=-1,n=0;
+    for(;;){
+      const pi=d===0?vy*W+vx:d===1?vy*W+vx-1:d===2?(vy-1)*W+vx-1:(vy-1)*W+vx,bit=1<<d;
+      if(mk[pi]&bit)break;
+      mk[pi]|=bit;
+      if(d!==pd){L.push([vx+ox,vy+oy]);pd=d;}
+      if(d===0)vx++;else if(d===1)vy++;else if(d===2)vx--;else vy--;
+      let ar,al;
+      if(d===0){ar=IN(vx,vy);al=IN(vx,vy-1);}
+      else if(d===1){ar=IN(vx-1,vy);al=IN(vx,vy);}
+      else if(d===2){ar=IN(vx-1,vy-1);al=IN(vx-1,vy);}
+      else{ar=IN(vx,vy-1);al=IN(vx-1,vy-1);}
+      if(al)d=(d+3)&3;else if(!ar)d=(d+1)&3;   // 斜めにつながったところも1つの輪っかにする
+      if(++n>lim)break;
+    }
+    if(L.length>=4)loops.push(L);
+  }
+  return loops;
+}
+function rdpClosed(P,eps){   // 輪っかの点を間引く(まっすぐなところは1本に)
+  const n=P.length;if(n<5)return P;
+  // まず向きの変わらない点を落とす
+  const Q=[];
+  for(let i=0;i<n;i++){const a=P[(i+n-1)%n],b=P[i],c=P[(i+1)%n];if((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0])!==0)Q.push(b);}
+  if(Q.length<4)return Q.length>=3?Q:P;
+  const m=Q.length;let far=0,fd=-1;
+  for(let i=1;i<m;i++){const d=(Q[i][0]-Q[0][0])**2+(Q[i][1]-Q[0][1])**2;if(d>fd){fd=d;far=i;}}
+  const keep=new Uint8Array(m+1);keep[0]=keep[far]=keep[m]=1;
+  const at=i=>Q[i%m],st=[[0,far],[far,m]],e2=eps*eps;
+  while(st.length){
+    const [a,b]=st.pop();if(b-a<2)continue;
+    const A=at(a),B=at(b),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy;let mi=-1,md=e2;
+    for(let i=a+1;i<b;i++){
+      const p=at(i);let d;
+      if(L2===0)d=(p[0]-A[0])**2+(p[1]-A[1])**2;
+      else{const t=((p[0]-A[0])*dx+(p[1]-A[1])*dy)/L2,cx=A[0]+t*dx-p[0],cy=A[1]+t*dy-p[1];d=cx*cx+cy*cy;}
+      if(d>md){md=d;mi=i;}
+    }
+    if(mi>=0){keep[mi]=1;st.push([a,mi],[mi,b]);}
+  }
+  const out=[];for(let i=0;i<m;i++)if(keep[i])out.push(Q[i]);
+  return out;
+}
+function bucketFill(dx,dy){
+  const l=activeLayer();
+  if(!l||isImg(l)||!shown(l))return;
+  if(dx<0||dy<0||dx>=DOC_W||dy>=DOC_H)return;
+  const t0=performance.now();
+  clearTimeout(bkTm);bkTm=0;
+  const C=bkGet(),W=C.W,H=C.H,kx=DOC_W/W,ky=DOC_H/H,ws=W/DOC_W;   // 見えているレイヤー全部を重ねた絵(紙の白の上)
+  const sx=Math.min(W-1,Math.floor(dx/kx)),sy=Math.min(H-1,Math.floor(dy/ky));
+  const B=bucketRegion(C,sx,sy),G=state.size.bucket/2*ws;
+  let r=B.attempt(G),closedMore=false;
+  // 隙間からもれて紙のふちまで広がったときは、ふさぐ幅を広げて試す。囲まれた範囲になれば、そちらを使う
+  if(r.touch&&r.area>W*H*0.2){
+    if(!B.isFull()){B.goFull();r=B.attempt(G);}
+    const keep=B.own().slice(),r0=r;
+    for(const k of [2,3.5,5.5]){
+      const G2=Math.min(Math.max(G*k,4*ws*k),40*ws);if(G2<=G)continue;
+      const r2=B.attempt(G2,true);
+      if(!r2.touch&&r2.area>0&&r2.area<r0.area*0.5){r=r2;closedMore=true;break;}
+    }
+    if(!closedMore){B.own().set(keep);bkBuf.ownD=null;r=r0;}
+  }
+  r=r.fin();
+  if(!r.area)return;
+  const loops=bucketLoops(r.own,r.W,r.H,r.box,r.ox,r.oy),pts=[],cl=[];
+  for(const L of loops){
+    const S=rdpClosed(L,0.9);if(S.length<3)continue;
+    let A=0;for(let i=0;i<S.length;i++){const a=S[i],b=S[(i+1)%S.length];A+=a[0]*b[1]-b[0]*a[1];}
+    if(Math.abs(A)<3)continue;   // ちりのような小さな輪っかは捨てる
+    for(const p of S)pts.push([Math.round(p[0]*kx*10)/10,Math.round(p[1]*ky*10)/10,1]);cl.push(S.length);
+  }
+  if(pts.length<3)return;
+  const st={color:state.color,b:'fill',a:state.alpha.bucket/100,pts,cl};   // cl:輪っかごとの点の数(塗りつぶしの形の印にもなる)
+  addRecent(state.color);
+  const old=l.strokes;l.strokes=old.concat([st]);
+  bbOf(st);drawStroke(l.ctx,st);hiAppend(l,old,[st]);
+  pushHist({l,s0:old,rects:strokeRects(st,[])});
+  requestDraw();
+  const ms=performance.now()-t0;window.__bucketMs=ms;
+  if(closedMore)toast('隙間をふさいで塗りました');
+  else if(r.touch&&r.area>W*H*0.6)toast('広い範囲を塗りました(戻すで取り消せます)');
+}
 function endGesture(e,cancel){
   const g=gesture;if(!g)return;gesture=null;
+  if(g.mode==='bucket'){if(!cancel&&!g.moved)bucketFill(g.d[0],g.d[1]);requestDraw();return;}
   if(g.mode==='draw'&&g.bk==='fill'){   // なげなわ塗り:囲んだ形を塗りつぶす
     const P=g.stroke.pts,l=g.layer;
     let A=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];A+=a[0]*b[1]-b[0]*a[1];}
@@ -1508,6 +2238,7 @@ function endGesture(e,cancel){
       if(Math.hypot(dd[0]-L[0],dd[1]-L[1])>0.6)P.push([dd[0],dd[1],L[2]]);
     }
     if(K&&P.length>2)g.stroke.pts=applyTaper(P,state.size[g.bk],K);
+    delete g.stroke._w;delete g.stroke._lo;g.stroke._st=g.stroke._bb=null;
     drawStroke(l.ctx,g.stroke);
     const old=l.strokes;l.strokes=old.concat([g.stroke]);hiAppend(l,old,[g.stroke]);
     pushHist();
@@ -1571,7 +2302,7 @@ function tapUp(e){
 function startNav(){
   const ids=[...touches.keys()].slice(0,2),a=touches.get(ids[0]),b=touches.get(ids[1]);
   const mid=[(a.x+b.x)/2,(a.y+b.y)/2];
-  nav={ids,v0:{...view},mid0:mid,dist0:Math.max(10,Math.hypot(b.x-a.x,b.y-a.y)),ang0:Math.atan2(b.y-a.y,b.x-a.x),doc:s2d(mid[0],mid[1])};
+  nav={ids,t0:performance.now(),v0:{...view},mid0:mid,dist0:Math.max(10,Math.hypot(b.x-a.x,b.y-a.y)),ang0:Math.atan2(b.y-a.y,b.x-a.x),doc:s2d(mid[0],mid[1])};
 }
 function updateNav(){
   const a=touches.get(nav.ids[0]),b=touches.get(nav.ids[1]);if(!a||!b)return;
@@ -1582,11 +2313,12 @@ function updateNav(){
   requestDraw();
 }
 
+const palm=new Set();   // 手のひら・指の関節とみなした指(離れるまで無視する)
 stage.addEventListener('pointerdown',e=>{
   e.preventDefault();closePops();
   const [sx,sy]=pos(e);
   if(e.pointerType==='touch'){
-    if(penDown||performance.now()-lastPenUp<250)return;
+    if(penDown||performance.now()-lastPenUp<300){palm.add(e.pointerId);cap(e);return;}   // ペンで描いている間・直後に触れたのは手(離れるまで無視)
     touches.set(e.pointerId,{x:sx,y:sy});
     cap(e);
     tapDown(e,sx,sy);
@@ -1598,7 +2330,16 @@ stage.addEventListener('pointerdown',e=>{
     if((state.finger||state.tool==='hand'||state.tool==='rotate'||isImg(activeLayer()))&&!nav)startGesture(e,sx,sy);
     return;
   }
-  if(e.pointerType==='pen'){penDown=true;tapCand=lastTap=null;}
+  if(e.pointerType==='pen'){
+    if(penDown&&gesture&&gesture.type==='pen'&&gesture.id!==e.pointerId)return;   // ペンは1本だけ。描いている最中の2本目のペン入力は無視
+    penDown=true;tapCand=lastTap=null;
+    // ペンが触れたとき、すでに画面に触れている指は手のひら・関節とみなす(離れるまで無視)
+    if(touches.size){
+      if(gesture&&gesture.type==='touch')cancelGestureSilently();
+      if(nav&&performance.now()-nav.t0<400)view={...nav.v0};   // 手が2か所触れて、少し拡大・回転してしまった分を元に戻す
+      for(const id of touches.keys())palm.add(id);touches.clear();
+    }
+  }
   if(nav)nav=null;
   if(e.pointerType==='mouse'&&(e.button===1||spaceDown)){
     gesture={id:e.pointerId,type:'mouse',mode:'pan',sx,sy,v0:{...view}};cap(e);return;
@@ -1610,6 +2351,7 @@ stage.addEventListener('pointerdown',e=>{
 stage.addEventListener('pointermove',e=>{
   const [sx,sy]=pos(e);
   if(e.pointerType==='touch'){
+    if(palm.has(e.pointerId))return;
     if(touches.has(e.pointerId))touches.set(e.pointerId,{x:sx,y:sy});
     tapMove(e,sx,sy);
     if(nav){updateNav();return;}
@@ -1624,6 +2366,7 @@ stage.addEventListener('pointermove',e=>{
 });
 function up(e,cancel){
   if(e.pointerType==='touch'){
+    if(palm.delete(e.pointerId))return;
     const was=touches.has(e.pointerId);
     touches.delete(e.pointerId);
     if(was)tapUp(e);
@@ -1636,6 +2379,7 @@ function up(e,cancel){
   if(e.type==='pointerup'&&e.pointerType!=='mouse'){cursor.show=false;ringHide();}
 }
 stage.addEventListener('pointerup',e=>up(e,false));
+addEventListener('pointerup',e=>{palm.delete(e.pointerId);});addEventListener('pointercancel',e=>{palm.delete(e.pointerId);});
 stage.addEventListener('pointercancel',e=>up(e,true));
 stage.addEventListener('pointerleave',e=>{if(!gesture){cursor.show=false;ringHide();}});
 stage.addEventListener('pointerdown',e=>{syncStageRect();if(e.pointerType!=='touch')ringMove(e);},true);
@@ -1658,9 +2402,10 @@ function setTool(t){
   if(isEraserTool(t))state.lastEraser=t;
   document.querySelectorAll('button[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
   const st=sizeKey(t);
-  $('#size').max=(st==='eraser'||st==='sline'||st==='fade')?200:100;
+  $('#size').max=(st==='eraser'||st==='sline'||st==='fade')?200:isStampB(st)?300:st==='bucket'?60:100;
+  $('#size').min=st==='bucket'?0:1;$('#sizeLbl').textContent=st==='bucket'?'隙間':'太さ';   // 塗りつぶしは「どのくらいの隙間までふさぐか」
   const noSize=st==='fill';   // 塗りには太さがない
-  $('#size').disabled=noSize;$('#size').value=state.size[st]||6;$('#sizeVal').textContent=noSize?'-':$('#size').value;
+  $('#size').disabled=noSize;$('#size').value=state.size[st]??6;$('#sizeVal').textContent=noSize?'-':$('#size').value;
   const isEr=(st==='eraser'||st==='sline');   // 薄消しは「濃さ」のつまみで強さを決める
   $('#alphaLbl').textContent=st==='fade'?'強さ':'濃さ';
   $('#alpha').disabled=isEr;$('#alpha').value=isEr?100:state.alpha[st];$('#alphaVal').textContent=isEr?'-':$('#alpha').value;
@@ -1842,11 +2587,20 @@ $('#swap').onclick=swapTool;
 /* ブラシ選択 */
 function brushPreview(id,cv){
   const x=cv.getContext('2d');cv.width=300;cv.height=68;x.clearRect(0,0,300,68);
+  if(isStampB(id)){const pts=[];for(let i=0;i<=40;i++){const t=i/40;pts.push([28+t*244,34+10*Math.sin(t*Math.PI*2),30]);}drawStroke(x,{color:themeFg,b:id,pts,sd:7});return;}
   if(id==='fill'){x.fillStyle=themeFg;x.beginPath();shapePath(x,[[40,16],[130,8],[262,22],[250,56],[150,62],[52,52]]);x.fill();return;}
+  if(id==='bucket'){x.globalAlpha=0.55;x.fillStyle=themeFg;x.beginPath();x.ellipse(150,34,110,24,0,0,Math.PI*2);x.fill();x.globalAlpha=1;x.strokeStyle=themeFg;x.lineWidth=3;x.beginPath();x.ellipse(150,34,110,24,0,0,Math.PI*2);x.stroke();return;}
   const size=BR[id].prev*2,pts=[];
   for(let i=0;i<=60;i++){const t=i/60;pts.push([20+t*260,34+16*Math.sin(t*Math.PI*2),size]);}
   const P=BR[id].taper?applyTaper(pts,size,BR[id].taper*2):pts;
   x.setTransform(1,0,0,1,0,0);drawStroke(x,{color:themeFg,b:id,pts:P});
+}
+function selectBrush(id,quiet){
+  if(!BR[id])id='pen';
+  state.brush=id;$('#penLbl').textContent=(BR[id].short||BR[id].name)+'▾';
+  if(id==='bucket')bkSoon(60);else bkBuf=null;   // 塗りつぶしを選んだら重ねた絵を先に用意。ほかに移ったら計算用の入れ物は手放す
+  if(!quiet||state.tool==='pen')setTool('pen');
+  if(!quiet)closePops();buildBrushList();scheduleSave();
 }
 function buildBrushList(){
   const box=$('#brushList');box.innerHTML='';
@@ -1854,9 +2608,16 @@ function buildBrushList(){
     const row=document.createElement('div');row.className='brow'+(id===state.brush?' act':'');
     const cv=document.createElement('canvas'),nm=document.createElement('span');nm.textContent=BR[id].name;
     row.append(cv,nm);box.appendChild(row);brushPreview(id,cv);
-    row.onclick=()=>{state.brush=id;$('#penLbl').textContent=(BR[id].short||BR[id].name)+'▾';setTool('pen');closePops();buildBrushList();scheduleSave();};
+    if(BR[id].stamp){   // 読み込んだブラシは一覧から外せる
+      const del=document.createElement('button');del.className='bdel';del.textContent='×';del.setAttribute('aria-label','一覧から外す');row.appendChild(del);
+      del.onclick=e=>{e.stopPropagation();if(confirm('「'+BR[id].name+'」を一覧から外しますか?\n(このブラシで描いた線はそのまま残ります)'))hideCB(id);};
+    }
+    row.onclick=()=>selectBrush(id);
   }
+  const imp=document.createElement('div');imp.className='brow bimp';imp.textContent='+ Procreate のブラシを読み込む';
+  imp.onclick=()=>$('#brushIn').click();box.appendChild(imp);
 }
+$('#brushIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';closePops();for(const f of fs)await importBrushFile(f);};
 function setRotation(r){
   const cx=VW/2,cy=VH/2,d=s2d(cx,cy),c=Math.cos(r),sn=Math.sin(r);
   view={...view,r,x:cx-view.s*(c*d[0]-sn*d[1]),y:cy-view.s*(sn*d[0]+c*d[1])};requestDraw();
@@ -1917,18 +2678,20 @@ function mergeDown(){
     if(!layers.includes(A)||!layers.includes(B))return;
     const ops=A.strokes.some(isFade),add=ops?fadeToMarks(A.strokes,false):A.strokes,old=B.strokes,oA=A.opacity,oB=B.opacity;   // 上のレイヤーの薄消しは、下のレイヤーまで抜けないように上の線の消し跡にする
     const keep=document.createElement('canvas');keep.width=B.canvas.width;keep.height=B.canvas.height;keep.getContext('2d').drawImage(B.canvas,0,0);   // 結合前の下のレイヤーの絵(すぐ戻せるように)
+    let nB=old.length;
     if(same){   // 不透明度が同じなら、描き上がった上のレイヤーの絵をそのまま重ねる(線を描き直さないので速い)
       B.strokes=old.concat(add);blitInto(B,A.canvas,false);
       if(ops)bgRender(B,{base:keep,k:old.length});   // 消し跡に置き換えた線は、裏で描き直して差し替える
       const hb=B.hi,ha=A.hi;
       if(!ops&&hb&&ha&&hb.ok&&ha.ok&&hb.key===hiKey&&ha.key===hiKey&&hb.src===old&&ha.src===add){hb.cx.save();hb.cx.setTransform(1,0,0,1,0,0);hb.cx.drawImage(ha.cv,0,0);hb.cx.restore();hb.src=B.strokes;}
     }else{   // 違うときは、レイヤーの不透明度を線ごとの濃さに移して、結合後のレイヤーは100%にする
-      const sc=(arr,o)=>o>=0.999?arr:arr.map(st=>st.b==='fade'?st:cloneSt(st,null,(st.a==null?1:st.a)*o));
-      B.strokes=sc(old,oB).concat(sc(add,oA));B.opacity=1;composeMerged(B,keep,A,oB,oA,old.length,add.length,ops);
+      const sc=(arr,o)=>o<=0?[]:o>=0.999?arr:arr.map(st=>st.b==='fade'?st:cloneSt(st,null,(st.a==null?1:st.a)*o));   // 0%のレイヤーの線は見えないので入れない
+      const sB=sc(old,oB),sA=sc(add,oA);nB=sB.length;
+      B.strokes=sB.concat(sA);B.opacity=1;composeMerged(B,keep,A,oB,oA,nB,sA.length,ops);
     }
     layers.splice(layers.indexOf(A),1);activeId=B.id;
     if(lastMerge)lastMerge.keep=null;   // 取っておく絵は直近の1回ぶんだけ(メモリを使いすぎないように)
-    lastMerge={merge:true,l:B,A,same,keep,s0:old,s1:B.strokes,oA,oB,nB:old.length,ops};
+    lastMerge={merge:true,l:B,A,same,keep,s0:old,s1:B.strokes,oA,oB,nB,ops};
     pushHist(lastMerge);refreshLayers();refreshUI();requestDraw();
     toast('下のレイヤーと結合しました');
   };
@@ -2061,7 +2824,7 @@ function renderExport(scale,crop){
   const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;const t=tmp.getContext('2d');
   const cl=crop?mkClip([[cx0-2,cy0-2,cx0+cw+2,cy0+ch+2]]):null;   // 切り抜くときは、範囲の外の線は描かない
   for(const l of layers){
-    if(!l.visible)continue;
+    if(!shown(l))continue;
     if(isImg(l)){const b=l.box;o.save();o.globalAlpha=l.opacity;o.setTransform(scale,0,0,scale,-cx0*scale,-cy0*scale);o.translate(b.cx,b.cy);o.rotate(b.rot);o.drawImage(l.src,-b.w/2,-b.h/2,b.w,b.h);o.restore();continue;}
     t.setTransform(1,0,0,1,0,0);t.clearRect(0,0,W,H);t.setTransform(scale,0,0,scale,-cx0*scale,-cy0*scale);
     for(const s of l.strokes){if(cl){const b=bbOf(s);if(!clipHit(cl,b[0]-1,b[1]-1,b[2]+1,b[3]+1))continue;}drawStroke(t,s,cl,scale);}
@@ -2074,7 +2837,7 @@ function contentBox(){
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   const add=(a,b,c,d)=>{if(a<x0)x0=a;if(b<y0)y0=b;if(c>x1)x1=c;if(d>y1)y1=d;};
   for(const l of layers){
-    if(!l.visible)continue;
+    if(!shown(l))continue;
     if(isImg(l)){for(const p of boxCorners(l.box))add(p[0],p[1],p[0],p[1]);continue;}
     for(const st of l.strokes){if(st.b==='fade')continue;const b=bbOf(st);add(b[0],b[1],b[2],b[3]);}
   }
@@ -2114,7 +2877,7 @@ function quickPreview(crop,q){   // レイヤーの絵を重ねるだけなの�
   const W=Math.max(1,Math.round(w*p)),H=Math.max(1,Math.round(h*p)),c=document.createElement('canvas');c.width=W;c.height=H;
   const o=c.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,W,H);
   for(const l of layers){
-    if(!l.visible)continue;o.globalAlpha=l.opacity;
+    if(!shown(l))continue;o.globalAlpha=l.opacity;
     if(isImg(l)){const b=l.box;o.save();o.setTransform(p,0,0,p,-x*p,-y*p);o.translate(b.cx,b.cy);o.rotate(b.rot);o.drawImage(l.src,-b.w/2,-b.h/2,b.w,b.h);o.restore();}
     else o.drawImage(l.canvas,x*RS,y*RS,w*RS,h*RS,0,0,W,H);
   }
@@ -2127,7 +2890,7 @@ function renderExportAsync(scale,crop,live,done){
   let out,o;
   try{out=document.createElement('canvas');out.width=W;out.height=H;o=out.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,W,H);}
   catch(_){done(null);return;}
-  const cl=crop?mkClip([[cx0-2,cy0-2,cx0+cw+2,cy0+ch+2]]):null,list=layers.filter(l=>l.visible);
+  const cl=crop?mkClip([[cx0-2,cy0-2,cx0+cw+2,cy0+ch+2]]):null,list=layers.filter(shown);
   const xf=c=>c.setTransform(scale,0,0,scale,-cx0*scale,-cy0*scale);
   let tmp=null,t=null,li=0,k=0,cur=null;
   const step=()=>{
@@ -2265,7 +3028,8 @@ function strokeJSON(s){   // 線は一度できたら変わらないので、保
   for(let i=0;i<P.length;i++){const p=P[i];ps[i]='['+r10(p[0])+','+r10(p[1])+','+r10(p[2])+']';}
   const pj=pl=>'['+pl.map(p=>'['+r10(p[0])+','+r10(p[1])+','+r10(p[2])+']').join(',')+']';
   const mj=s.m?',"m":['+s.m.map(k=>'{"a":'+(Math.round(k.a*1000)/1000)+',"l":['+k.l.map(pj).join(',')+']}').join(',')+']':'';
-  return s._js='{"c":'+JSON.stringify(s.color||'#000000')+',"b":'+JSON.stringify(s.b||'pen')+(typeof s.a==='number'&&isFinite(s.a)?',"a":'+s.a:'')+',"p":['+ps.join(',')+']'+mj+'}';
+  const xj=(s.sd!=null?',"sd":'+(s.sd|0):'')+(s.rt?',"rt":'+(Math.round(s.rt*10000)/10000):'')+(s.fx?',"fx":1':'')+(s.cl?',"cl":['+s.cl.join(',')+']':'');
+  return s._js='{"c":'+JSON.stringify(s.color||'#000000')+',"b":'+JSON.stringify(s.b||'pen')+(typeof s.a==='number'&&isFinite(s.a)?',"a":'+s.a:'')+',"p":['+ps.join(',')+']'+mj+xj+'}';
 }
 function serialize(){
   const ls=layers.map(l=>{
@@ -2281,7 +3045,7 @@ function makeThumb(){
   const w=320,h=Math.round(320*DOC_H/DOC_W),c=document.createElement('canvas');c.width=w;c.height=h;
   const x=c.getContext('2d'),k=w/DOC_W;x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';
   for(const l of layers){
-    if(!l.visible)continue;x.globalAlpha=l.opacity;
+    if(!shown(l))continue;x.globalAlpha=l.opacity;
     if(isImg(l)){const b=l.box;x.save();x.scale(k,k);x.translate(b.cx,b.cy);x.rotate(b.rot);x.drawImage(l.src,-b.w/2,-b.h/2,b.w,b.h);x.restore();}
     else x.drawImage(l.canvas,0,0,w,h);
   }
@@ -2310,7 +3074,7 @@ addEventListener('pagehide',doSave);
 function freeDoc(){
   for(const l of layers)if(isImg(l)&&l.src&&l.src.close)try{l.src.close();}catch(_){}
   layers=[];history=[];hidx=-1;sel=null;activeId=0;curId=null;gesture=null;
-  scratchCv=scx=liveCv=liveCtx=null;selSpr=null;hiFree();tmpLg.cv=tmpLg.cx=null;lastMerge=null;lastFade=null;merging=false;bgCancel();docVer++;
+  scratchCv=scx=liveCv=liveCtx=null;selSpr=null;hiFree();tmpLg.cv=tmpLg.cx=null;lastMerge=null;lastFade=null;merging=false;bgCancel();docVer++;bkC=null;bkBuf=null;
 }
 async function loadDoc(txt,docId,thumb){
   const d=JSON.parse(txt),out=[];
@@ -2326,7 +3090,7 @@ async function loadDoc(txt,docId,thumb){
       l=newImageLayer(x.n,src,x.id,x.box,x.o);
     }else{
       l=newLayer(x.n);l.opacity=x.o;
-      l.strokes=x.s.map(q=>{const o={color:q.c,b:q.b||'pen',a:q.a,pts:q.p};if(Array.isArray(q.m)&&q.m.length)o.m=q.m.map(k=>({a:k.a,l:k.l}));return o;});
+      l.strokes=x.s.map(q=>{const o={color:q.c,b:q.b||'pen',a:q.a,pts:q.p};if(Array.isArray(q.m)&&q.m.length)o.m=q.m.map(k=>({a:k.a,l:k.l}));if(q.sd!=null)o.sd=q.sd;if(Array.isArray(q.cl)&&q.cl.length)o.cl=q.cl;if(q.rt)o.rt=q.rt;if(q.fx)o.fx=true;return o;});
     }
     l.visible=x.v;out.push(l);if(i===d.active)act=l;
   }
@@ -2441,6 +3205,121 @@ document.querySelectorAll('#gShape button').forEach(b=>b.onclick=()=>setGShape(b
 setGShape('land');
 $('#gNew').onclick=()=>createDoc($('#gSize').value);
 $('#galBtn').onclick=toGallery;
+/* ---------- バックアップ(キャンバス・入れた画像・読み込んだブラシ・設定を1つのファイルに) ----------
+   中身はふつうの ZIP。線のデータは縮めて、画像はそのまま入れる */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC_T[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+async function deflateRaw(u8){
+  if(typeof CompressionStream==='undefined')return null;
+  try{return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());}catch(_){return null;}
+}
+async function makeZip(files){   // files: [{name,data:Uint8Array,z:縮めるか}]
+  const parts=[],cen=[],te=new TextEncoder(),dt=new Date();let off=0,cs=0;
+  const tm=(dt.getHours()<<11)|(dt.getMinutes()<<5)|(dt.getSeconds()>>1),dd=((dt.getFullYear()-1980)<<9)|((dt.getMonth()+1)<<5)|dt.getDate();
+  for(const f of files){
+    const nm=te.encode(f.name),crc=crc32(f.data);let body=f.data,method=0;
+    if(f.z){const c=await deflateRaw(f.data);if(c&&c.length<f.data.length){body=c;method=8;}}
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,method,true);h.setUint16(10,tm,true);h.setUint16(12,dd,true);
+    h.setUint32(14,crc,true);h.setUint32(18,body.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(h.buffer,nm,body);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,method,true);c.setUint16(12,tm,true);c.setUint16(14,dd,true);
+    c.setUint32(16,crc,true);c.setUint32(20,body.length,true);c.setUint32(24,f.data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,nm);cs+=46+nm.length;off+=30+nm.length+body.length;
+  }
+  const e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:'application/zip'});
+}
+const BK_MAN='oekaki-backup.json';
+async function buildBackup(){
+  const files=[],te=new TextEncoder(),man={app:'oekaki-backup',v:1,created:Date.now(),prefs:null,docs:[],brushes:[]};
+  try{man.prefs=(await dbGet('kv','prefs'))||null;}catch(_){}
+  for(const m of metas){
+    const txt=await dbGet('docs',m.id);if(!txt)continue;
+    const f='docs/'+m.id+'.json',imgs=[];files.push({name:f,data:te.encode(txt),z:true});
+    for(const k of await dbKeys('imgs',m.id+'/')){
+      const b=await dbGet('imgs',k);if(!b)continue;
+      files.push({name:'imgs/'+k,data:new Uint8Array(await b.arrayBuffer()),z:false});imgs.push({k,t:b.type||''});
+    }
+    man.docs.push({meta:m,file:f,imgs});
+  }
+  for(const d of CB.values()){   // 一覧から外したブラシも入れる(そのブラシで描いた線のため)
+    if(!d.tipBlob)continue;
+    const tip='brushes/'+d.id+'/tip.png';files.push({name:tip,data:new Uint8Array(await d.tipBlob.arrayBuffer()),z:false});
+    let grain=null;if(d.grainBlob){grain='brushes/'+d.id+'/grain.png';files.push({name:grain,data:new Uint8Array(await d.grainBlob.arrayBuffer()),z:false});}
+    man.brushes.push({id:d.id,name:d.name,p:d.p,hidden:!!d.hidden,tip,grain});
+  }
+  files.unshift({name:BK_MAN,data:te.encode(JSON.stringify(man)),z:true});
+  return {blob:await makeZip(files),nd:man.docs.length,nb:man.brushes.filter(b=>!b.hidden).length};
+}
+// バックアップから戻す:今あるものは消さずに足す。同じキャンバスが両方にあるときは、新しい方を残す
+async function restoreBackup(file){
+  let map,man;
+  try{map=unzipIndex(await file.arrayBuffer());man=JSON.parse(new TextDecoder().decode(await unzipGet(map.get(BK_MAN))));}catch(_){man=null;}
+  if(!man||man.app!=='oekaki-backup'){toast('このアプリのバックアップファイルを選んでください');return;}
+  const wasEmpty=!metas.length;let add=0,upd=0,kept=0,nb=0,fail=0;
+  const bytes=async n=>{const e=map.get(n);return e?await unzipGet(e):null;};
+  for(const b of man.brushes||[]){
+    if(CB.has(b.id))continue;
+    try{
+      const t=await bytes(b.tip);if(!t)continue;const g=b.grain?await bytes(b.grain):null;
+      await cbFromRecord({id:b.id,name:b.name,p:b.p,hidden:b.hidden,tip:new Blob([t],{type:'image/png'}),grain:g?new Blob([g],{type:'image/png'}):null});
+      if(!b.hidden)nb++;
+    }catch(_){fail++;}
+  }
+  if(nb||(man.brushes||[]).length)await saveCBList();
+  for(const d of man.docs||[]){
+    const m=d.meta;if(!m||!m.id)continue;
+    const loc=metas.find(x=>x.id===m.id);
+    if(loc&&(loc.updated||0)>=(m.updated||0)){kept++;continue;}
+    try{
+      const t=await bytes(d.file);if(!t)throw 0;
+      if(loc)await dbDelRange('imgs',m.id+'/');
+      for(const im of d.imgs||[]){const u=await bytes('imgs/'+im.k);if(u)await dbPut('imgs',im.k,new Blob([u],{type:im.t||''}));}
+      await dbPut('docs',m.id,new TextDecoder().decode(t));await dbPut('meta',m.id,m);
+      if(loc){Object.assign(loc,m);upd++;}else{metas.push(m);add++;}
+    }catch(_){fail++;}
+  }
+  if(wasEmpty&&man.prefs){try{applyPrefs(JSON.parse(man.prefs));await dbPut('kv','prefs',man.prefs);}catch(_){}}
+  buildBrushList();renderGallery();
+  const msg=[];
+  if(add)msg.push('キャンバス'+add+'枚を戻しました');
+  if(upd)msg.push(upd+'枚を新しい内容にしました');
+  if(nb)msg.push('ブラシ'+nb+'個');
+  if(kept&&!add&&!upd)msg.push('キャンバスはどれもこの端末の方が新しいので、そのままにしました');
+  else if(kept)msg.push(kept+'枚はこの端末の方が新しいのでそのまま');
+  if(fail)msg.push(fail+'件は読み込めませんでした');
+  toast(msg.length?msg.join('・'):'戻すものはありませんでした');
+}
+let bkBusy=false,bkUrl=null,bkFile=null;
+async function makeBackup(btn){
+  if(bkBusy)return;bkBusy=true;const lb=btn.textContent;btn.textContent='作成中…';btn.disabled=true;
+  try{
+    const r=await buildBackup(),d=new Date(),p2=n=>String(n).padStart(2,'0');
+    const name='oekaki-backup-'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'-'+p2(d.getHours())+p2(d.getMinutes())+'.zip';
+    if(bkUrl)URL.revokeObjectURL(bkUrl);bkUrl=URL.createObjectURL(r.blob);
+    try{bkFile=new File([r.blob],name,{type:'application/zip'});}catch(_){bkFile=null;}
+    const mb=r.blob.size/1048576;
+    $('#bkMsg').textContent='バックアップができました(キャンバス'+r.nd+'枚・ブラシ'+r.nb+'個、'+(mb<0.1?'0.1':mb.toFixed(1))+'MB)。「ファイル」などに保存しておいてください。';
+    $('#bkDl').href=bkUrl;$('#bkDl').download=name;
+    $('#bkShare').style.display=bkFile&&navigator.canShare&&navigator.canShare({files:[bkFile]})?'':'none';
+    $('#bk').classList.add('show');
+  }catch(_){toast('バックアップを作れませんでした');}
+  btn.textContent=lb;btn.disabled=false;bkBusy=false;
+}
+$('#bkMake').onclick=e=>makeBackup(e.currentTarget);
+$('#bkShare').onclick=async()=>{try{await navigator.share({files:[bkFile]});}catch(_){}};
+$('#bkClose').onclick=()=>{$('#bk').classList.remove('show');};
+$('#bkLoad').onclick=()=>$('#bkIn').click();
+$('#bkIn').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||bkBusy)return;
+  bkBusy=true;const b=$('#bkLoad'),lb=b.textContent;b.textContent='戻しています…';b.disabled=true;
+  try{await restoreBackup(f);}catch(_){toast('戻せませんでした');}
+  b.textContent=lb;b.disabled=false;bkBusy=false;
+};
+
 
 /* ---------- キーボード(PC確認用) ---------- */
 addEventListener('keydown',e=>{
@@ -2472,6 +3351,7 @@ try{
 /* ---------- 起動 ---------- */
 (async function init(){
   resize();
+  try{await loadCBList();}catch(_){}   // 読み込んだブラシ(描いた線を描くのに必要なので先に)
   let prefs=null;
   try{const t=await dbGet('kv','prefs');if(t)prefs=JSON.parse(t);}catch(_){}
   if(prefs)applyPrefs(prefs);else{setColor(state.color);buildPal();}
