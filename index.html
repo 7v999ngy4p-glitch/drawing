@@ -327,7 +327,7 @@ function stampEmit(s,d,W,x,y,w,dir,out){
   for(let c=0;c<cnt;c++){
     const r=rng32((s.sd|0)^Math.imul(W.j*cnt+c+1,0x9E3779B1));
     const sz=w*(1-P.sizeJ*r()),lat=(r()*2-1)*P.scatter*w,lon=(r()*2-1)*P.scatterL*w;
-    let ang=P.follow*dir+(s.rt||0)+W.r0+(r()*2-1)*Math.PI*P.rotJ,sx=1-P.rJX*r(),sy=1-P.rJ*r();
+    let ang=P.follow*dir+(P.ang0||0)+(s.rt||0)+W.r0+(r()*2-1)*Math.PI*P.rotJ,sx=1-P.rJX*r(),sy=(P.rnd0||1)*(1-P.rJ*r());
     if(r()<0.5&&P.flipX)sx=-sx;
     if(r()<0.5&&P.flipY)sy=-sy;
     if(s.fx)sx=-sx;
@@ -564,57 +564,189 @@ async function loadCBList(){
   if(!Array.isArray(arr))return;
   for(const r of arr){try{await cbFromRecord(r);}catch(_){}}
 }
-// Photoshop の .abr(ブラシの形だけ)と、形の画像(PNG/JPEG)を読み込む。間隔・大きさなどの設定は標準値になる
-function packBits(src,p,end,n){
-  const out=new Uint8Array(n);let o=0;
-  while(o<n&&p<end){const c=src[p++];
-    if(c<128){const k=c+1;for(let i=0;i<k&&o<n;i++)out[o++]=src[p++];}
-    else if(c>128){const k=257-c,v=src[p++];for(let i=0;i<k&&o<n;i++)out[o++]=v;}}
-  return out;
+// Photoshop の .abr(ブラシの形・設定・紙目)と、形の画像(PNG/JPEG)を読み込む
+function packBits(src,p,end,n,out,o){
+  const e=o+n;
+  while(o<e&&p<end){const c=src[p++];
+    if(c<128){const k=c+1;for(let i=0;i<k&&o<e;i++)out[o++]=src[p++];}
+    else if(c>128){const k=257-c,v=src[p++];for(let i=0;i<k&&o<e;i++)out[o++]=v;}}
 }
-async function abrShapes(file){   // 先頭の「形」の部分だけを読む(ファイル全体は読まないので軽い)
-  const hd=new DataView(await file.slice(0,16).arrayBuffer());
-  const tag=String.fromCharCode(hd.getUint8(4),hd.getUint8(5),hd.getUint8(6),hd.getUint8(7),hd.getUint8(8),hd.getUint8(9),hd.getUint8(10),hd.getUint8(11));
-  if(hd.getUint16(0)<6||tag!=='8BIMsamp')return null;
-  const len=hd.getUint32(12),buf=new Uint8Array(await file.slice(16,16+len).arrayBuffer()),dv=new DataView(buf.buffer);
-  const list=[];let pos=0;
-  while(pos+4<=buf.length){
-    const ln=dv.getUint32(pos),it=pos+4,ul=buf[it];let i=it+1+ul+32;
-    while(i<it+ln&&buf[i]===0)i++;
-    const dep2=dv.getUint16(i+25),comp=buf[i+27],top=dv.getUint32(i+9),left=dv.getUint32(i+13),bot=dv.getUint32(i+17),rt=dv.getUint32(i+21);
-    const h=bot-top,w=rt-left,bp=dep2>>3;let q=i+28;
-    if(w>0&&h>0&&w<=8192&&h<=8192&&(bp===1||bp===2)){
-      let raw;
-      if(comp===1){
-        raw=new Uint8Array(w*h*bp);let q2=q+2*h;
-        for(let y=0;y<h;y++){const c=dv.getUint16(q+2*y);raw.set(packBits(buf,q2,q2+c,w*bp),y*w*bp);q2+=c;}
-      }else raw=buf.subarray(q,q+w*h*bp);
-      const cv=document.createElement('canvas');cv.width=w;cv.height=h;
-      const x=cv.getContext('2d'),id=x.createImageData(w,h),a=id.data;
-      for(let k=0;k<w*h;k++){const v=raw[k*bp];a[k*4]=a[k*4+1]=a[k*4+2]=v;a[k*4+3]=255;}
-      x.putImageData(id,0,0);list.push(cv);
+// 画像データ(Virtual Memory Array)の1チャンネルぶんを、行ごとに読みながら maxS 以下に縮める。返り値は {w,h,a:Float32配列(0〜255)}
+function vmaChannels(buf,at,maxS){
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+  const top=dv.getUint32(at+8),left=dv.getUint32(at+12),bot=dv.getUint32(at+16),rt=dv.getUint32(at+20),nch=dv.getUint32(at+24);
+  const H=bot-top,W=rt-left;let q=at+28;const chans=[];
+  const k=Math.max(1,Math.ceil(Math.max(W,H)/maxS)),ow=Math.ceil(W/k),oh=Math.ceil(H/k);
+  for(let c=0;c<nch;c++){
+    if(q+4>buf.length)break;
+    const flag=dv.getUint32(q);q+=4;if(!flag)continue;
+    const len=dv.getUint32(q),end=q+4+len;
+    const dep2=dv.getUint16(q+24),comp=buf[q+26],bp=dep2>>3;let p=q+27;
+    if(bp!==1&&bp!==2){q=end;continue;}
+    const acc=new Float32Array(ow*oh),cnt=new Uint16Array(oh),row=new Uint8Array(W*bp);
+    let rp=p+(comp===1?2*H:0);
+    for(let y=0;y<H;y++){
+      if(comp===1){const cl=dv.getUint16(p+2*y);packBits(buf,rp,rp+cl,W*bp,row,0);rp+=cl;}
+      else{row.set(buf.subarray(rp,rp+W*bp));rp+=W*bp;}
+      const oy=Math.min(oh-1,(y/k)|0)*ow;cnt[Math.min(oh-1,(y/k)|0)]++;
+      for(let x=0;x<W;x++)acc[oy+Math.min(ow-1,(x/k)|0)]+=row[x*bp];
+    }
+    for(let y=0;y<oh;y++){const nrow=cnt[y]*k,off=y*ow;for(let x=0;x<ow;x++){const nx=Math.min(k,W-x*k);acc[off+x]/=(cnt[y]*nx);}}
+    chans.push(acc);q=end;
+  }
+  return {w:ow,h:oh,ow:W,oh:H,ch:chans};
+}
+function grayCanvas(v){   // チャンネル(1〜3本)→ 白黒の画像
+  const cv=document.createElement('canvas');cv.width=v.w;cv.height=v.h;
+  const x=cv.getContext('2d'),id=x.createImageData(v.w,v.h),a=id.data,c=v.ch,n=v.w*v.h,m=Math.min(3,c.length);
+  for(let i=0;i<n;i++){let t=0;for(let j=0;j<m;j++)t+=c[j][i];t/=m;a[i*4]=a[i*4+1]=a[i*4+2]=t;a[i*4+3]=255;}
+  x.putImageData(id,0,0);return cv;
+}
+// 描き方の設定(Photoshop の「ブラシ設定」の中身)を読む
+function psDesc(buf){
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);let p=0;
+  const u32=()=>{const v=dv.getUint32(p);p+=4;return v;};
+  const str4=()=>{let s='';for(let i=0;i<4;i++)s+=String.fromCharCode(buf[p+i]);p+=4;return s;};
+  const uni=()=>{const n=u32();let s='';for(let i=0;i<n;i++){s+=String.fromCharCode(dv.getUint16(p+i*2));}p+=n*2;return s.replace(/\0+$/,'');};
+  const key=()=>{const n=u32();let s='';const m=n||4;for(let i=0;i<m;i++)s+=String.fromCharCode(buf[p+i]);p+=m;return s;};
+  function val(t){
+    if(t==='Objc'||t==='GlbO')return obj();
+    if(t==='VlLs'){const n=u32(),o=[];for(let i=0;i<n;i++){const tt=str4();o.push(val(tt));}return o;}
+    if(t==='doub'){const v=dv.getFloat64(p);p+=8;return v;}
+    if(t==='UntF'){p+=4;const v=dv.getFloat64(p);p+=8;return v;}
+    if(t==='TEXT')return uni();
+    if(t==='long')return u32();
+    if(t==='bool'){return !!buf[p++];}
+    if(t==='enum'){const a=key(),b=key();return a+'.'+b;}
+    if(t==='type'||t==='GlbC'){uni();key();return null;}
+    if(t==='tdta'){const n=u32();p+=n;return null;}
+    throw new Error('desc '+t);
+  }
+  function obj(){uni();key();const n=u32(),o={};for(let i=0;i<n;i++){const k=key(),t=str4();o[k]=val(t);}return o;}
+  u32();return obj();
+}
+function roundHard(h){   // ふちのかたさ(0〜1)つきの丸
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,0,128,128,128);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(Math.max(0.01,Math.min(0.99,h)),'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,256,256);return c;
+}
+async function importABR(file){
+  const head=new DataView(await file.slice(0,16).arrayBuffer());
+  if(head.getUint16(0)<6)return null;
+  // 部分ごとの場所を調べる(大きい紙目の部分は、必要なものだけ読む)
+  const sec={};let at=4;
+  while(at+12<=file.size){
+    const h=new DataView(await file.slice(at,at+12).arrayBuffer());
+    const sg=String.fromCharCode(h.getUint8(0),h.getUint8(1),h.getUint8(2),h.getUint8(3)),tg=String.fromCharCode(h.getUint8(4),h.getUint8(5),h.getUint8(6),h.getUint8(7));
+    if(sg!=='8BIM')break;
+    sec[tg]=[at+12,h.getUint32(8)];at+=12+h.getUint32(8);
+  }
+  if(!sec.samp)return null;
+  // 形の画像
+  const shapes=new Map();
+  {
+    const [o,len]=sec.samp,buf=new Uint8Array(await file.slice(o,o+len).arrayBuffer());let pos=0;
+    while(pos+4<=buf.length){
+      const ln=new DataView(buf.buffer).getUint32(pos),it=pos+4,ul=buf[it];
+      const id=String.fromCharCode(...buf.subarray(it+1,it+1+ul));
+      let i=it+1+ul+32;while(i<it+ln&&buf[i]===0)i++;
+      // 形は 1 チャンネルだけなので、簡単な読み方をする
+      const dv=new DataView(buf.buffer),dep2=dv.getUint16(i+25),comp=buf[i+27],t=dv.getUint32(i+9),l=dv.getUint32(i+13),b=dv.getUint32(i+17),r=dv.getUint32(i+21),h=b-t,w=r-l,bp=dep2>>3;
+      if(w>0&&h>0&&w<=8192&&h<=8192&&(bp===1||bp===2)){
+        const k=Math.max(1,Math.ceil(Math.max(w,h)/1024)),ow=Math.ceil(w/k),oh=Math.ceil(h/k),acc=new Float32Array(ow*oh),cn=new Uint16Array(oh),row=new Uint8Array(w*bp);
+        let p=i+28,rp=p+(comp===1?2*h:0);
+        for(let y=0;y<h;y++){
+          if(comp===1){const cl=dv.getUint16(p+2*y);packBits(buf,rp,rp+cl,w*bp,row,0);rp+=cl;}else{row.set(buf.subarray(rp,rp+w*bp));rp+=w*bp;}
+          const yy=Math.min(oh-1,(y/k)|0);cn[yy]++;const oy=yy*ow;
+          for(let x=0;x<w;x++)acc[oy+Math.min(ow-1,(x/k)|0)]+=row[x*bp];
+        }
+        const cv=document.createElement('canvas');cv.width=ow;cv.height=oh;
+        const cx=cv.getContext('2d'),im=cx.createImageData(ow,oh),a=im.data;
+        for(let y=0;y<oh;y++)for(let x=0;x<ow;x++){const nx=Math.min(k,w-x*k),v=acc[y*ow+x]/(cn[y]*nx),j=(y*ow+x)*4;a[j]=a[j+1]=a[j+2]=v;a[j+3]=255;}
+        cx.putImageData(im,0,0);cv._src=Math.max(w,h);shapes.set(id,cv);
+      }
+      pos=(pos+4+ln+3)&~3;
+      await new Promise(r=>setTimeout(r,0));
+    }
+  }
+  // 設定
+  let presets=null;
+  if(sec.desc){try{const d=psDesc(new Uint8Array(await file.slice(sec.desc[0],sec.desc[0]+sec.desc[1]).arrayBuffer()));presets=d.Brsh;}catch(_){}}
+  return {sec,shapes,presets};
+}
+// 紙目(パターン)を名前で探して読む。使うものだけ読む
+async function abrPattern(file,sec,pid){
+  if(!sec.patt)return null;
+  let pos=sec.patt[0];const end=pos+sec.patt[1];
+  while(pos+4<end){
+    const ln=new DataView(await file.slice(pos,pos+4).arrayBuffer()).getUint32(0);
+    const hd=new Uint8Array(await file.slice(pos+4,pos+4+Math.min(ln,600)).arrayBuffer()),dv=new DataView(hd.buffer);
+    const nl=dv.getUint32(12);let q=16+nl*2;const il=hd[q],id=String.fromCharCode(...hd.subarray(q+1,q+1+il));q+=1+il;
+    if(id===pid){
+      const all=new Uint8Array(await file.slice(pos+4,pos+4+ln).arrayBuffer());
+      const v=vmaChannels(all,q,1024);   // q は VMA の版数の位置
+      const cv=grayCanvas(v);cv._src=v.ow;return cv;
     }
     pos=(pos+4+ln+3)&~3;
-    await new Promise(r=>setTimeout(r,0));
   }
-  return list;
+  return null;
 }
-async function addStampBrush(tip,name){
-  const p=brushParams({}),d={id:'cb_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:String(name).slice(0,40),p,hidden:false};
-  d.tipBlob=await canvasBlob(tip);d.grainBlob=null;bakeMasks(d,tip,null);registerCB(d);return d;
+async function addStampBrush(tip,name,p,grain){
+  const d={id:'cb_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:String(name).slice(0,40),p,hidden:false};
+  d.tipBlob=await canvasBlob(tip);d.grainBlob=grain?await canvasBlob(grain):null;bakeMasks(d,tip,grain);registerCB(d);return d;
 }
+const pct=v=>Array.isArray(v)?v[1]:(typeof v==='number'?v:0);
 async function importShapeFile(file){
   const base=file.name.replace(/\.[^.]+$/,'')||'ブラシ';let first=null,n=0;
   toast('ブラシを読み込んでいます…');
   try{
     if(/\.abr$/i.test(file.name)){
-      const list=await abrShapes(file);
-      if(!list||!list.length){toast('ブラシの形が見つかりませんでした');return;}
-      for(const cv of list){const d=await addStampBrush(makeMask(cv,false),base+' '+(n+1));n++;if(!first)first=d;}
+      const A=await importABR(file);
+      if(!A||(!A.shapes.size&&!(A.presets&&A.presets.length))){toast('ブラシが見つかりませんでした');return;}
+      const pats=new Map(),used=new Map();
+      if(A.presets&&A.presets.length){
+        for(const ps of A.presets){
+          const B=ps.Brsh||{};let tip,src=1,sh=A.shapes.get(B.sampledData),noShape=false;
+          const p=brushParams({});
+          if(sh){tip=makeMask(sh,false);src=sh._src;p.size=Math.max(2,Math.min(300,Math.round((pct(B.Dmtr)||30)*(tip._native/ (sh.width>=sh.height?sh.width:sh.height)))));}
+          else{tip=roundHard(pct(B.Hrdn)/100);noShape=true;p.size=Math.max(2,Math.min(300,Math.round(pct(B.Dmtr)||30)));}
+          p.spacing=Math.max(0.02,pct(B.Spcn)/100||0.1);
+          p.ang0=-(pct(B.Angl)||0)*Math.PI/180;
+          p.rnd0=Math.max(0.05,Math.min(1,(pct(B.Rndn)||100)/100));
+          const td=ps.useTipDynamics?ps:null;
+          if(td){
+            p.sizeJ=Math.min(1,pct(td.szVr&&td.szVr.jitter)/100);
+            const ad=td.angleDynamics;if(ad&&ad.bVTy===6)p.follow=1;
+            p.rJ=Math.min(0.7,pct(td.roundnessDynamics&&td.roundnessDynamics.jitter)/100*0.7);
+          }
+          if(ps.useScatter){
+            const sd=ps.scatterDynamics;p.scatter=Math.min(3,pct(sd&&sd.jitter)/100);
+            if(ps.bothAxes)p.scatterL=p.scatter;
+            p.count=Math.max(1,Math.min(16,Math.round(ps['Cnt ']||1)));
+          }
+          if(ps.opVr)p.opJ=Math.min(1,pct(ps.opVr.jitter)/100);
+          const o=ps.toolOptions&&ps.toolOptions.Opct;if(typeof o==='number')p.op=Math.max(5,Math.min(100,Math.round(o)));
+          let grain=null;
+          if(ps.useTexture&&ps.Txtr&&ps.Txtr.Idnt&&pct(ps.textureDepth)>=5){
+            const id=ps.Txtr.Idnt;
+            if(!pats.has(id)){try{pats.set(id,await abrPattern(file,A.sec,id));}catch(_){pats.set(id,null);}}
+            const g=pats.get(id);
+            if(g){
+              grain=makeGrain(g,!!ps.InvT);p.gDepth=Math.min(1,pct(ps.textureDepth)/100);p.gInv=!!ps.InvT;
+              p.gScale=Math.max(0.2,Math.min(12,g._src*(pct(ps.textureScale)||100)/100/Math.max(8,p.size)));
+            }
+          }
+          let nm=String(ps['Nm  ']||base).trim()||base;const c=(used.get(nm)||0)+1;used.set(nm,c);if(c>1)nm+=' '+c;
+          const d=await addStampBrush(tip,nm,p,grain);n++;if(!first)first=d;
+          await new Promise(r=>setTimeout(r,0));
+        }
+      }else{
+        for(const cv of A.shapes.values()){const d=await addStampBrush(makeMask(cv,false),base+' '+(n+1),brushParams({}),null);n++;if(!first)first=d;}
+      }
     }else{
-      const d=await addStampBrush(makeMask(await decodeImg(file),false),base);n=1;first=d;
+      const d=await addStampBrush(makeMask(await decodeImg(file),false),base,brushParams({}),null);n=1;first=d;
     }
-  }catch(_){toast('ブラシを読み込めませんでした');return;}
+  }catch(err){toast('ブラシを読み込めませんでした');return;}
   await saveCBList();selectBrush(first.id);
   toast(n>1?'ブラシを'+n+'個読み込みました':'「'+first.name+'」を読み込みました');
 }
