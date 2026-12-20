@@ -121,6 +121,7 @@ input.hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:
 .brow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brow .bdel{min-width:30px;width:30px;height:30px;padding:0;border-radius:15px;color:var(--dim);font-size:18px;flex:none}
 .bimp{justify-content:center;color:var(--dim);border:1px dashed #555;margin-top:6px;font-size:13px}
+.bimp{flex-direction:column;gap:2px}.bimp small{font-size:11px;opacity:.6}
 .brow.act{background:var(--hi)}
 .brow canvas{width:124px;height:34px;flex:none}
 .brow span{flex:1}
@@ -313,7 +314,7 @@ const BR={
   fill:{name:'なげなわ塗り',short:'塗り',taper:0,prev:0},   // 囲んだところを塗りつぶす
   bucket:{name:'塗りつぶし',short:'塗りつぶし',taper:0,prev:0}   // タップした場所の、線に囲まれた範囲を塗る
 };
-/* ---------- 読み込んだブラシ(Procreate の .brush / .brushset) ----------
+/* ---------- 読み込んだブラシ(Procreate の .brush / .brushset、クリスタの .sut) ----------
    ブラシの形(スタンプ)を、線にそって決まった間隔で押していく。
    押す位置・大きさ・色のばらつきは、線ごとの「乱数の種」から毎回同じに決まるので、描き直しても同じ絵になる。
    形の画像は色ごと・大きさの段階ごとに作り置きして、描くときは貼るだけにする(軽くするため)。 */
@@ -326,12 +327,12 @@ function stampEmit(s,d,W,x,y,w,dir,out){
   const P=d.p,cnt=P.count,nx=-Math.sin(dir),ny=Math.cos(dir),tx=-ny,ty=nx;
   for(let c=0;c<cnt;c++){
     const r=rng32((s.sd|0)^Math.imul(W.j*cnt+c+1,0x9E3779B1));
-    const sz=w*(1-P.sizeJ*r()),lat=(r()*2-1)*P.scatter*w,lon=(r()*2-1)*P.scatterL*w;
+    const sz=w*(P.ps||1)*(1-P.sizeJ*r()),lat=(r()*2-1)*P.scatter*w,lon=(r()*2-1)*P.scatterL*w;
     let ang=P.follow*dir+(P.ang0||0)+(s.rt||0)+W.r0+(r()*2-1)*Math.PI*P.rotJ,sx=1-P.rJX*r(),sy=(P.rnd0||1)*(1-P.rJ*r());
     if(r()<0.5&&P.flipX)sx=-sx;
     if(r()<0.5&&P.flipY)sy=-sy;
     if(s.fx)sx=-sx;
-    const al=1-P.opJ*r(),cv=Math.floor(r()*d.nv),gv=Math.floor(r()*d.mask.length);
+    const al=(P.flow==null?1:P.flow)*(1-P.opJ*r()),cv=Math.floor(r()*d.nv),gv=Math.floor(r()*d.mask.length);
     out.push([x+nx*lat+tx*lon,y+ny*lat+ty*lon,sz,ang,sx,sy,al,cv,gv]);
     const e=Math.hypot(lat,lon)+sz*0.71*Math.max(Math.abs(sx),Math.abs(sy));if(e>W.mg)W.mg=e;
   }
@@ -525,16 +526,17 @@ function makeGrain(img,inv){   // ざらつきの画像 → 白+透明度(最大
   x.putImageData(id,0,0);return c;
 }
 // 形にざらつきを焼き込んだものを何種類か作る(押すたびに種類を変えて、ざらつきが動いて見えるように)
-function bakeMasks(d,tip,grain){
-  const P=d.p;
-  if(!grain||P.gDepth<0.05){d.mask=[tip];return;}
+function bakeMasks(d,tip,grain){   // tip:形の絵(いくつもあるときは配列。押すたびにどれかを選ぶ)
+  const P=d.p,tips=Array.isArray(tip)?tip:[tip];
+  if(!grain||P.gDepth<0.05){d.mask=tips;return;}
   const S=grain.width,ga=document.createElement('canvas');ga.width=ga.height=S;const gx=ga.getContext('2d',{willReadFrequently:true});
   gx.drawImage(grain,0,0);const id=gx.getImageData(0,0,S,S),a=id.data;
   for(let i=3;i<a.length;i+=4)a[i]=Math.round((1-P.gDepth+P.gDepth*a[i]/255)*255);
   gx.putImageData(id,0,0);
-  const M=tip.width,ts=M*P.gScale/S;d.mask=[];
-  for(let k=0;k<3;k++){
-    const c=document.createElement('canvas');c.width=c.height=M;const x=c.getContext('2d');x.drawImage(tip,0,0);
+  d.mask=[];
+  for(let k=0,nk=tips.length>1?tips.length:3;k<nk;k++){
+    const t=tips[k%tips.length],M=t.width,ts=M*P.gScale/S;
+    const c=document.createElement('canvas');c.width=c.height=M;const x=c.getContext('2d');x.drawImage(t,0,0);
     const pat=x.createPattern(ga,'repeat');
     try{pat.setTransform(new DOMMatrix([ts,0,0,ts,-k*M*0.37,-k*M*0.61]));}catch(_){}
     x.globalCompositeOperation='destination-in';x.fillStyle=pat;x.fillRect(0,0,M,M);d.mask.push(c);
@@ -550,12 +552,13 @@ function registerCB(d){
 }
 const canvasBlob=c=>new Promise(ok=>c.toBlob(b=>ok(b),'image/png'));
 async function saveCBList(){
-  const arr=[...CB.values()].map(d=>({id:d.id,name:d.name,p:d.p,tip:d.tipBlob,grain:d.grainBlob||null,hidden:!!d.hidden}));
+  const arr=[...CB.values()].map(d=>({id:d.id,name:d.name,p:d.p,tip:d.tipBlob,tips:d.tipBlobs||null,grain:d.grainBlob||null,hidden:!!d.hidden}));
   try{await dbPut('kv','brushes',arr);}catch(_){toast('ブラシを保存できませんでした');}
 }
 async function cbFromRecord(r){   // 保存してあるブラシ(設定と画像)から、使える形にして登録する
-  const d={id:r.id,name:r.name,p:r.p,tipBlob:r.tip,grainBlob:r.grain,hidden:r.hidden};
-  const tipImg=await decodeImg(r.tip),tip=document.createElement('canvas');tip.width=tipImg.width;tip.height=tipImg.height;tip.getContext('2d').drawImage(tipImg,0,0);
+  const d={id:r.id,name:r.name,p:r.p,tipBlob:r.tip,tipBlobs:r.tips&&r.tips.length>1?r.tips:null,grainBlob:r.grain,hidden:r.hidden},tips=[];
+  for(const b of d.tipBlobs||[r.tip]){const im=await decodeImg(b),c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);tips.push(c);}
+  const tip=tips.length>1?tips:tips[0];
   let grain=null;if(r.grain){const gi=await decodeImg(r.grain);grain=document.createElement('canvas');grain.width=gi.width;grain.height=gi.height;grain.getContext('2d').drawImage(gi,0,0);}
   bakeMasks(d,tip,grain);registerCB(d);return d;
 }
@@ -750,12 +753,330 @@ async function importShapeFile(file){
   await saveCBList();selectBrush(first.id);
   toast(n>1?'ブラシを'+n+'個読み込みました':'「'+first.name+'」を読み込みました');
 }
+/* --- クリスタのブラシ(.sut)を読む ---
+   .sut の中身は SQLite のデータベース。設定は Variant 表、形やテクスチャの画像は MaterialFile 表に入っている。
+   画像はさらに tar でまとめられた .layer(クリスタ独自の形式。中は一部を隠した SQLite で、絵は 256 四方のタイルごとに zlib 圧縮)。
+   ここでは読むのに必要なところだけを自前で読む。 */
+const u16be=(u,p)=>u[p]<<8|u[p+1],u32be=(u,p)=>(u[p]<<24|u[p+1]<<16|u[p+2]<<8|u[p+3])>>>0,u32le=(u,p)=>(u[p]|u[p+1]<<8|u[p+2]<<16|u[p+3]<<24)>>>0;
+function sqlVarint(u,p){let v=0;for(let i=0;i<8;i++){const c=u[p+i];v=v*128+(c&127);if(c<128)return [v,p+i+1];}return [v*256+u[p+8],p+9];}
+function sqlRecord(pl,dec){   // 1行ぶんの値
+  let [hl,p]=sqlVarint(pl,0);const ts=[];
+  while(p<hl){const r=sqlVarint(pl,p);ts.push(r[0]);p=r[1];}
+  const dv=new DataView(pl.buffer,pl.byteOffset,pl.byteLength),out=[];let q=hl;
+  for(const t of ts){
+    if(t===0||t===10||t===11)out.push(null);
+    else if(t===8||t===9)out.push(t-8);
+    else if(t===7){out.push(q+8<=pl.length?dv.getFloat64(q):null);q+=8;}
+    else if(t<=6){
+      const n=[0,1,2,3,4,6,8][t];let v=0;
+      if(q+n<=pl.length){
+        if(n===1)v=dv.getInt8(q);else if(n===2)v=dv.getInt16(q);else if(n===3)v=(pl[q]<<16|pl[q+1]<<8|pl[q+2])<<8>>8;
+        else if(n===4)v=dv.getInt32(q);else if(n===6)v=dv.getInt16(q)*4294967296+dv.getUint32(q+2);else v=dv.getInt32(q)*4294967296+dv.getUint32(q+4);
+      }
+      out.push(v);q+=n;
+    }else{const n=Math.floor((t-12)/2),b=pl.subarray(q,q+n);out.push(t%2?dec.decode(b):b);q+=n;}
+  }
+  return out;
+}
+function sqlPayload(D,ps,U,p,n){   // 長い値は続きのページ(オーバーフロー)にまたがっている
+  const X=U-35;if(n<=X)return D.subarray(p,p+n);
+  const M=Math.floor((U-12)*32/255)-23,K=M+((n-M)%(U-4)),loc=K<=X?K:M;
+  const out=new Uint8Array(n);out.set(D.subarray(p,p+loc));let got=loc,nx=u32be(D,p+loc),guard=0;
+  while(got<n&&nx&&guard++<1e6){
+    const o=(nx-1)*ps;if(o+4>D.length)break;
+    const take=Math.min(n-got,U-4);out.set(D.subarray(o+4,o+4+take),got);got+=take;nx=u32be(D,o);
+  }
+  return out;
+}
+function sqlOpen(u8){
+  if(u8.length<100||new TextDecoder().decode(u8.subarray(0,15))!=='SQLite format 3')throw new Error('notsql');
+  let ps=u16be(u8,16);if(ps===1)ps=65536;
+  const U=ps-u8[20],enc=u32be(u8,56),dec=new TextDecoder(enc===2?'utf-16le':enc===3?'utf-16be':'utf-8');
+  const S={u8,ps,U,dec};
+  S.rows=root=>{   // 表のすべての行 [rowid,値...]
+    const out=[],st=[root],seen=new Set();
+    while(st.length){
+      const pg=st.pop();if(seen.has(pg)||pg<1)continue;seen.add(pg);
+      const base=(pg-1)*ps,h=pg===1?100:0;if(base+h+8>u8.length)continue;
+      const ty=u8[base+h],n=u16be(u8,base+h+3);
+      if(ty===13){
+        for(let i=0;i<n;i++){
+          const cp=base+u16be(u8,base+h+8+2*i);let [sz,p]=sqlVarint(u8,cp);const r=sqlVarint(u8,p);
+          try{out.push([r[0],...sqlRecord(sqlPayload(u8,ps,U,r[1],sz),dec)]);}catch(_){}
+        }
+      }else if(ty===5){
+        st.push(u32be(u8,base+h+8));
+        for(let i=n-1;i>=0;i--)st.push(u32be(u8,base+u16be(u8,base+h+12+2*i)));
+      }
+    }
+    return out;
+  };
+  // 表の名前 → 列の名前と、行を {列名:値} にして返す関数
+  const master=S.rows(1).filter(r=>r[1]==='table');
+  S.table=name=>{
+    const m=master.find(r=>r[2]===name);if(!m)return [];
+    const cols=sqlCols(m[5]||'');
+    return S.rows(m[4]).map(r=>{const o={};cols.forEach((c,i)=>{let v=r[i+1];if(v===undefined)v=null;if(c.ipk&&v==null)v=r[0];o[c.name]=v;});return o;});
+  };
+  S.has=name=>master.some(r=>r[2]===name);
+  return S;
+}
+function sqlCols(sql){   // CREATE TABLE 文から列の名前
+  const a=sql.indexOf('('),b=sql.lastIndexOf(')');if(a<0||b<a)return [];
+  const body=sql.slice(a+1,b),parts=[];let dep=0,cur='',qc='';
+  for(const ch of body){
+    if(qc){cur+=ch;if(ch===qc)qc='';continue;}
+    if(ch==='"'||ch==="'"||ch==='`'){qc=ch;cur+=ch;continue;}
+    if(ch==='['){qc=']';cur+=ch;continue;}
+    if(ch==='(')dep++;else if(ch===')')dep--;
+    if(ch===','&&dep===0){parts.push(cur);cur='';}else cur+=ch;
+  }
+  parts.push(cur);
+  const out=[];
+  for(let s of parts){
+    s=s.trim();if(!s||/^(constraint|primary|unique|check|foreign)\b/i.test(s))continue;
+    let name;const q=s[0];
+    if(q==='"'||q==='`'||q==="'"){const e=s.indexOf(q,1);name=s.slice(1,e);s=s.slice(e+1);}
+    else if(q==='['){const e=s.indexOf(']');name=s.slice(1,e);s=s.slice(e+1);}
+    else{const m=s.match(/^(\S+)/);name=m[1];s=s.slice(name.length);}
+    out.push({name,ipk:/^\s*integer\s+primary\s+key/i.test(s)});
+  }
+  return out;
+}
+function tarFiles(u8){   // tar の中のファイル {名前:中身}
+  const out={},dec=new TextDecoder();let p=0;
+  while(p+512<=u8.length){
+    const h=u8.subarray(p,p+512);if(!h[0])break;
+    let name=dec.decode(h.subarray(0,100)).replace(/\0.*$/s,'');
+    const pre=dec.decode(h.subarray(345,500)).replace(/\0.*$/s,'');if(pre)name=pre+'/'+name;
+    const size=parseInt(dec.decode(h.subarray(124,136)).replace(/\0.*$/s,'').trim()||'0',8)||0,ty=h[156];
+    if(ty===0||ty===48)out[name]=u8.subarray(p+512,p+512+size);
+    p+=512+Math.ceil(size/512)*512;
+  }
+  return out;
+}
+function bytesFind(u,pat,from){
+  const n=pat.length,f=pat[0],L=u.length-n;
+  for(let i=from||0;i<=L;i++){if(u[i]!==f)continue;let k=1;while(k<n&&u[i+k]===pat[k])k++;if(k===n)return i;}
+  return -1;
+}
+const utf16be=s=>{const o=new Uint8Array(s.length*2);for(let i=0;i<s.length;i++){o[i*2]=s.charCodeAt(i)>>8;o[i*2+1]=s.charCodeAt(i)&255;}return o;};
+async function inflateZ(u8){   // zlib 形式をほどく
+  if(typeof DecompressionStream==='undefined')throw new Error('nodecomp');
+  return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+}
+// .layer(C2F)→ {w,h,rgba,color}。color:色のついた絵か
+async function c2fImage(c2f){
+  if(c2f.length<20||c2f[1]!==67||c2f[2]!==50||c2f[3]!==70)throw new Error('notc2f');
+  const ds=[];let p=8;
+  while(p+12<=c2f.length){const n=u32le(c2f,p),tag=String.fromCharCode(c2f[p+4],c2f[p+5],c2f[p+6],c2f[p+7]);if(tag==='dATA')ds.push(c2f.subarray(p+8,p+8+n));p+=12+n;}
+  if(ds.length<2)throw new Error('c2f');
+  const lead=Math.max(0,ds[0].length-12),D=new Uint8Array(lead+ds[1].length);D.set(ds[1],lead);   // 先頭の隠された部分は使わない
+  const PARAM=utf16be('Parameter'),BLOCK=utf16be('BlockDataBeginChunk'),dec=new TextDecoder();
+  for(const ps of [1024,4096,2048,512,8192,16384,32768,65536]){
+    for(let pg=2;pg*ps<=D.length+ps;pg++){
+      const base=(pg-1)*ps;if(base<lead||base+8>D.length||D[base]!==13)continue;
+      const n=u16be(D,base+3);if(n>ps/4)continue;
+      for(let i=0;i<n;i++){
+        let v;
+        try{const cp=base+u16be(D,base+8+2*i);if(cp>=D.length)continue;let [sz,q]=sqlVarint(D,cp);q=sqlVarint(D,q)[1];if(sz>D.length)continue;v=sqlRecord(sqlPayload(D,ps,ps,q,sz),dec);}catch(_){continue;}
+        if(v.length!==6||!(v[4] instanceof Uint8Array)||!(v[5] instanceof Uint8Array))continue;
+        const a=bytesFind(v[4],PARAM);if(a<0)continue;
+        const o=a+PARAM.length,w=u32be(v[4],o),h=u32be(v[4],o+4),bx=u32be(v[4],o+8),by=u32be(v[4],o+12);
+        if(!w||!h||w>16384||h>16384||!bx||!by)continue;
+        const blk=v[5],tiles=[];let s=0;
+        while((s=bytesFind(blk,BLOCK,s))>=0){
+          const e=s+BLOCK.length;s=e;if(e+28>blk.length)break;
+          const idx=u32be(blk,e),tw=u32be(blk,e+8),th=u32be(blk,e+12),present=u32be(blk,e+16);
+          if(!present)continue;
+          const zl=u32le(blk,e+24);tiles.push({idx,tw,th,z:blk.subarray(e+28,e+28+zl)});
+        }
+        if(!tiles.length)continue;
+        const raws=await Promise.all(tiles.map(t=>inflateZ(t.z).catch(()=>null)));
+        const W=bx*256,rgba=new Uint8ClampedArray(w*h*4);let color=false,any=false;
+        for(let k=0;k<tiles.length;k++){
+          const {idx,tw,th}=tiles[k],raw=raws[k];if(!raw)continue;
+          const N=tw*th,tx=idx%bx,ty=Math.floor(idx/bx);let kind;
+          if(raw.length===N/4)kind=1;else if(raw.length===N)kind=2;else if(raw.length===2*N)kind=3;else if(raw.length===5*N)kind=4;else continue;
+          if(kind===4)color=true;any=true;
+          for(let r=0;r<th;r++){
+            const Y=ty*th+r;if(Y>=h)break;
+            for(let c=0;c<tw;c++){
+              const X=tx*tw+c;if(X>=w)break;
+              const j=r*tw+c,o4=(Y*w+X)*4;let al,R=0,G=0,B=0;
+              if(kind===1)al=(raw[j>>3]>>(7-(j&7))&1)*255;
+              else if(kind===2)al=raw[j];
+              else if(kind===3){al=raw[j];R=G=B=raw[N+j];}
+              else{al=raw[j];const q=N+j*4;B=raw[q];G=raw[q+1];R=raw[q+2];}
+              rgba[o4]=R;rgba[o4+1]=G;rgba[o4+2]=B;rgba[o4+3]=al;
+            }
+          }
+        }
+        if(any)return {w,h,rgba,color};
+      }
+    }
+  }
+  throw new Error('c2f');
+}
+function sutPatterns(b){   // BrushPatternImageArray / TextureImage → [{path,name}]
+  if(!(b instanceof Uint8Array)||b.length<8||u32be(b,0)!==8)return [];
+  const out=[],td=new TextDecoder('utf-16le'),cnt=u32be(b,4);let p=8;
+  for(let k=0;k<cnt&&p+8<=b.length;k++){
+    const L=u32be(b,p),rec=b.subarray(p+4,p+L);let q=0;const n=u32be(rec,0),t={path:td.decode(rec.subarray(4,4+n)).replace(/\0+$/,''),name:''};q=4+n;
+    while(q+8<=rec.length){const tag=u32be(rec,q),m=u32be(rec,q+4);if(!tag||q+8+m>rec.length)break;if(tag===2||tag===3)t.name=td.decode(rec.subarray(q+8,q+8+m)).replace(/\0+$/,'');q+=8+m;}
+    out.push(t);p+=L;
+  }
+  return out;
+}
+function sutEffector(b){   // 筆圧などの影響の設定 {on:{pressure,tilt,velocity,random},min:{...}}
+  if(!(b instanceof Uint8Array)||b.length<44)return null;
+  const hl=u32be(b,0);if(hl!==44&&hl!==48)return null;
+  const m=u32be(b,8),dv=new DataView(b.buffer,b.byteOffset,b.byteLength),g=o=>dv.getInt32(o)/100;
+  return {on:{pressure:!!(m&0x10),tilt:!!(m&0x20),velocity:!!(m&0x40),random:!!(m&0x80)},min:{pressure:g(12),tilt:g(16),velocity:g(20),random:g(24)}};
+}
+// .sut → [{name,v:設定(Variant の行),tips:[絵],texture:絵|null,thumbs}]
+async function sutRead(u8){
+  const S=sqlOpen(u8);
+  if(!S.has('Node')||!S.has('Variant'))throw new Error('notsut');
+  const vars=S.table('Variant'),nodes=S.table('Node').filter(n=>n.NodeVariantID!=null),mats={};
+  for(const r of S.has('MaterialFile')?S.table('MaterialFile'):[])if(r.FileData instanceof Uint8Array)mats[r.OriginalPath]=r.FileData;
+  const imgCache=new Map();
+  const matImage=async path=>{
+    if(imgCache.has(path))return imgCache.get(path);
+    let img=null;const fd=mats[path];
+    if(fd){
+      let fs={};try{fs=tarFiles(fd);}catch(_){}
+      for(const k in fs)if(/\.layer$/.test(k)){try{img=await c2fImage(fs[k]);}catch(err){if(String(err&&err.message)==='nodecomp')throw err;}break;}
+      if(!img){for(const k in fs)if(/thumbnail\.png$/i.test(k)){img={png:fs[k]};break;}}   // 読めないときは小さい見本の絵で代わりに
+    }
+    imgCache.set(path,img);return img;
+  };
+  const out=[];
+  for(const n of nodes){
+    const v=vars.find(x=>x.VariantID===n.NodeVariantID);if(!v||v.BrushSize==null)continue;
+    const tips=[];
+    if(v.BrushUsePatternImage)for(const t of sutPatterns(v.BrushPatternImageArray)){const im=await matImage(t.path);if(im)tips.push(im);}
+    let texture=null;const tx=sutPatterns(v.TextureImage)[0];if(tx)texture=await matImage(tx.path);
+    out.push({name:String(n.NodeName||'').trim(),v,tips,texture});
+  }
+  return out;
+}
+// クリスタの設定 → このアプリのブラシの設定(スタンプのしくみは Procreate のブラシと同じものを使う)
+function sutParams(v){
+  const num=(k,d)=>typeof v[k]==='number'&&isFinite(v[k])?v[k]:d,c01=x=>Math.max(0,Math.min(1,x)),cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const px=k=>num(k,0)*(num(k+'Unit',0)?100:1);   // 長さ:単位が mm などのときは 1mm=10px として入っている
+  const size=px('BrushSize')||10,es=sutEffector(v.BrushSizeEffector),eo=sutEffector(v.BrushOpacityEffector),ef=sutEffector(v.BrushFlowEffector);
+  const it=num('BrushAutoIntervalType',0);
+  let spacing=it===0?num('BrushInterval',10)/100:({1:0.25,2:0.1,3:0.05}[it]||0.1);
+  const spray=!!v.BrushUseSpray,rb=spray?num('BrushRotationEffectorInSpray',0):num('BrushRotationEffector',0);
+  const rnd=spray?num('BrushRotationRandomInSpray',0):num('BrushRotationRandomScale',0);
+  const p={
+    spacing:0,scatter:0,scatterL:0,count:1,
+    sizeJ:es&&es.on.random?c01(1-es.min.random):0,
+    opJ:c01(Math.max(eo&&eo.on.random?1-eo.min.random:0,ef&&ef.on.random?1-ef.min.random:0)),
+    hueJ:0,satJ:0,lightJ:0,darkJ:0,rJ:0,rJX:0,
+    follow:rb&0x40?1:0,rotJ:rb&0x80?c01(rnd/100):0,randStart:false,flipX:false,flipY:false,
+    pressSize:es&&es.on.pressure?c01(1-es.min.pressure):0,
+    gDepth:0,gInv:false,gScale:1,tScale:1,tZoom:0.5,inv:false,
+    size:cl(Math.round(size),2,300),op:cl(Math.round(num('Opacity',100)),5,100),
+    flow:cl(num('BrushFlow',100)/100,0.05,1),ps:1,src:'csp'
+  };
+  if(spray){   // 散布:1か所に何粒もまく。粒の大きさはブラシの大きさに対する割合
+    const dens=Math.max(1,Math.round(num('BrushSprayDensity',8)));
+    p.count=Math.min(16,dens);if(dens>16)spacing*=16/dens;
+    p.scatter=p.scatterL=0.5;p.ps=cl(px('BrushSpraySize')/size||0.2,0.03,1);
+  }
+  // クリスタは間隔がとても細かいことが多い。押す回数を減らして軽くし、そのぶん1回の濃さを上げて、重なったときの濃さをそろえる
+  if(spacing<0.05){if(p.flow<1)p.flow=Math.min(1,1-Math.pow(1-p.flow,0.05/Math.max(spacing,0.001)));spacing=0.05;}
+  p.spacing=cl(spacing,0.05,10);
+  if(v.BrushChangePatternColor){p.hueJ=c01(num('BrushHueChange',0)/180);p.satJ=c01(num('BrushSaturationChange',0)/100);p.lightJ=c01(num('BrushValueChange',0)/100);}
+  return p;
+}
+async function sutPixels(t){   // 読み出した絵 → {w,h,rgba,color}(見本の PNG しかないときは PNG をほどく)
+  if(t.rgba)return t;
+  const im=await decodeImg(t.png),c=document.createElement('canvas');c.width=im.width;c.height=im.height;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height).data;
+  let color=false;for(let i=0;i<d.length;i+=28)if(d[i+3]&&(d[i]!==d[i+1]||d[i+1]!==d[i+2])){color=true;break;}
+  return {w:c.width,h:c.height,rgba:d,color};
+}
+// 形の絵 → 白+透明度(クリスタは、暗くて不透明なところに色が乗る)。向き・厚さ・反転もここで焼き込む
+async function sutTipCanvas(t,v){
+  const P=await sutPixels(t),{w,h,rgba}=P,n=w*h;let opaque=true;
+  for(let i=3;i<rgba.length;i+=4)if(rgba[i]<250){opaque=false;break;}
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),id=x.createImageData(w,h),o=id.data;
+  for(let i=0;i<n*4;i+=4){
+    const a=rgba[i+3],l=rgba[i]*0.299+rgba[i+1]*0.587+rgba[i+2]*0.114;
+    o[i]=o[i+1]=o[i+2]=255;o[i+3]=P.color&&!opaque?a:Math.round(a*(255-l)/255);
+  }
+  x.putImageData(id,0,0);
+  return sutShape(c,v);
+}
+function sutShape(src,v){   // 向き(左回り)・厚さ・左右上下の反転
+  const ang=(typeof v.BrushRotation==='number'?v.BrushRotation:0)*Math.PI/180,th=Math.max(0.05,Math.min(1,(typeof v.BrushThickness==='number'?v.BrushThickness:100)/100));
+  const fx=v.BrushPatternReverseHorizontal?-1:1,fy=v.BrushPatternReverseVertical?-1:1,vert=!!v.BrushVerticalThicknes;
+  if(!ang&&th>=1&&fx>0&&fy>0)return src;
+  const w=src.width,h=src.height,D=Math.ceil(Math.hypot(w,h))+2,c=document.createElement('canvas');c.width=c.height=D;
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.translate(D/2,D/2);x.rotate(-ang);x.scale(fx*(vert?th:1),fy*(vert?1:th));x.drawImage(src,-w/2,-h/2);
+  return c;
+}
+function sutCircle(v){   // 形の絵を使わないブラシ:硬さに合わせた丸
+  const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+  const hd=Math.max(0,Math.min(100,typeof v.BrushHardness==='number'?v.BrushHardness:100))/100,g=x.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2-1);
+  g.addColorStop(0,'#fff');g.addColorStop(Math.min(0.985,0.05+hd*0.93),'#fff');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.beginPath();x.arc(S/2,S/2,S/2-1,0,Math.PI*2);x.fill();
+  return sutShape(c,v);
+}
+async function sutTexCanvas(t){   // テクスチャ → 明るさの絵(透明なところは白=色が乗る)
+  const P=await sutPixels(t),{w,h,rgba}=P,c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d'),id=x.createImageData(w,h),o=id.data;
+  for(let i=0;i<w*h*4;i+=4){const a=rgba[i+3],l=rgba[i]*0.299+rgba[i+1]*0.587+rgba[i+2]*0.114,L=Math.round(255-a*(255-l)/255);o[i]=o[i+1]=o[i+2]=L;o[i+3]=255;}
+  x.putImageData(id,0,0);return c;
+}
+async function importSutFile(files){   // files:[{u8,name}](zip の中に .sut がいくつも入っていることもある)
+  toast('ブラシを読み込んでいます…');
+  let list=[],bad=0;
+  for(const f of files){
+    try{for(const b of await sutRead(f.u8)){b.fname=f.name;list.push(b);}}
+    catch(err){if(String(err&&err.message)==='nodecomp'){toast('このiPadでは読み込めません(iPadOSを新しくしてください)');return;}bad++;}
+  }
+  if(!list.length){toast(bad?'クリスタのブラシ(.sut)を読み込めませんでした':'ブラシの設定が見つかりませんでした');return;}
+  let added=0,first=null,noShape=0;
+  for(const b of list){
+    try{
+      const v=b.v,p=sutParams(v),tips=[];
+      for(const t of b.tips.slice(0,24)){try{tips.push(makeMask(await sutTipCanvas(t,v),false));}catch(_){}}
+      if(!tips.length){tips.push(makeMask(sutCircle(v),false));if(v.BrushUsePatternImage)noShape++;}
+      let grain=null;const dens=typeof v.TextureDensity==='number'?v.TextureDensity:0;
+      if(b.texture&&dens>=5){
+        try{
+          const tc=await sutTexCanvas(b.texture);grain=makeGrain(tc,!!v.TextureReverseDensity);
+          p.gDepth=Math.min(1,dens/100);
+          const sc=typeof v.TextureScale2==='number'&&v.TextureScale2>0?v.TextureScale2:100;
+          p.gScale=Math.max(0.3,Math.min(12,tc.width*sc/100/p.size));   // テクスチャのくり返しの大きさ(ブラシの大きさに対して)
+        }catch(_){grain=null;}
+      }
+      const d={id:'cb_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:String(b.name||String(b.fname||'').replace(/^.*\//,'').replace(/\.[^.]+$/,'')||'ブラシ').slice(0,40),p,hidden:false};
+      d.tipBlob=await canvasBlob(tips[0]);if(tips.length>1)d.tipBlobs=await Promise.all(tips.map(canvasBlob));
+      d.grainBlob=grain?await canvasBlob(grain):null;
+      bakeMasks(d,tips.length>1?tips:tips[0],grain);registerCB(d);added++;if(!first)first=d;
+    }catch(_){}
+  }
+  if(!added){toast('ブラシを読み込めませんでした');return;}
+  await saveCBList();
+  selectBrush(first.id);
+  toast(added>1?'ブラシを'+added+'個読み込みました'+(bad?'(読めないファイルが'+bad+'個ありました)':''):'「'+first.name+'」を読み込みました'+(noShape?'(形の絵が読めなかったので丸で代用)':''));
+}
 async function importBrushFile(file){
   if(/\.abr$/i.test(file.name)||(file.type||'').startsWith('image/')||/\.(png|jpe?g)$/i.test(file.name)){await importShapeFile(file);return;}
-  let map;
-  try{map=unzipIndex(await file.arrayBuffer());}catch(_){toast('Procreate のブラシ(.brush / .brushset)を選んでください');return;}
+  let map;const buf=await file.arrayBuffer(),head=new Uint8Array(buf,0,Math.min(16,buf.byteLength));
+  if(String.fromCharCode(...head).startsWith('SQLite format 3')){await importSutFile([{u8:new Uint8Array(buf),name:file.name}]);return;}   // クリスタの .sut
+  try{map=unzipIndex(buf);}catch(_){toast('Procreate・クリスタ・ABR・画像のブラシを選んでください');return;}
   const arcs=[...map.keys()].filter(n=>/(^|\/)Brush\.archive$/.test(n)&&!/(^|\/)Reset\//.test(n)&&!/(^|\/)Sub\d+\//.test(n));
-  if(!arcs.length){toast('ブラシが見つかりませんでした');return;}
+  if(!arcs.length){   // zip にまとめられたクリスタのブラシ
+    const suts=[...map.keys()].filter(n=>/\.sut$/i.test(n)&&!/(^|\/)__MACOSX\//.test(n)&&!/(^|\/)\._/.test(n));
+    if(suts.length){const fs=[];try{for(const n of suts)fs.push({u8:await unzipGet(map.get(n)),name:n});}catch(err){toast(String(err&&err.message)==='nodecomp'?'このiPadでは読み込めません(iPadOSを新しくしてください)':'ブラシを読み込めませんでした');return;}await importSutFile(fs);return;}
+    toast('ブラシが見つかりませんでした');return;
+  }
   toast('ブラシを読み込んでいます…');
   let added=0,first=null,noShape=0;
   for(const an of arcs){
@@ -2801,7 +3122,7 @@ function buildBrushList(){
     }
     row.onclick=()=>selectBrush(id);
   }
-  const imp=document.createElement('div');imp.className='brow bimp';imp.textContent='+ ブラシを読み込む(Procreate / ABR / 画像)';
+  const imp=document.createElement('div');imp.className='brow bimp';imp.innerHTML='+ ブラシを読み込む<small>Procreate・クリスタ・ABR・画像</small>';
   imp.onclick=()=>$('#brushIn').click();box.appendChild(imp);
 }
 $('#brushIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';closePops();for(const f of fs)await importBrushFile(f);};
@@ -3436,7 +3757,8 @@ async function buildBackup(){
     if(!d.tipBlob)continue;
     const tip='brushes/'+d.id+'/tip.png';files.push({name:tip,data:new Uint8Array(await d.tipBlob.arrayBuffer()),z:false});
     let grain=null;if(d.grainBlob){grain='brushes/'+d.id+'/grain.png';files.push({name:grain,data:new Uint8Array(await d.grainBlob.arrayBuffer()),z:false});}
-    man.brushes.push({id:d.id,name:d.name,p:d.p,hidden:!!d.hidden,tip,grain});
+    let tips=null;if(d.tipBlobs){tips=[];for(let k=0;k<d.tipBlobs.length;k++){const n='brushes/'+d.id+'/tip_'+k+'.png';files.push({name:n,data:new Uint8Array(await d.tipBlobs[k].arrayBuffer()),z:false});tips.push(n);}}
+    man.brushes.push({id:d.id,name:d.name,p:d.p,hidden:!!d.hidden,tip,tips,grain});
   }
   files.unshift({name:BK_MAN,data:te.encode(JSON.stringify(man)),z:true});
   return {blob:await makeZip(files),nd:man.docs.length,nb:man.brushes.filter(b=>!b.hidden).length};
@@ -3452,7 +3774,8 @@ async function restoreBackup(file){
     if(CB.has(b.id))continue;
     try{
       const t=await bytes(b.tip);if(!t)continue;const g=b.grain?await bytes(b.grain):null;
-      await cbFromRecord({id:b.id,name:b.name,p:b.p,hidden:b.hidden,tip:new Blob([t],{type:'image/png'}),grain:g?new Blob([g],{type:'image/png'}):null});
+      let ts=null;if(Array.isArray(b.tips)){ts=[];for(const n of b.tips){const x=await bytes(n);if(x)ts.push(new Blob([x],{type:'image/png'}));}}
+      await cbFromRecord({id:b.id,name:b.name,p:b.p,hidden:b.hidden,tip:new Blob([t],{type:'image/png'}),tips:ts,grain:g?new Blob([g],{type:'image/png'}):null});
       if(!b.hidden)nb++;
     }catch(_){fail++;}
   }
