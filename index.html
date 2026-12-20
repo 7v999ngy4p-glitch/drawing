@@ -564,7 +564,62 @@ async function loadCBList(){
   if(!Array.isArray(arr))return;
   for(const r of arr){try{await cbFromRecord(r);}catch(_){}}
 }
+// Photoshop の .abr(ブラシの形だけ)と、形の画像(PNG/JPEG)を読み込む。間隔・大きさなどの設定は標準値になる
+function packBits(src,p,end,n){
+  const out=new Uint8Array(n);let o=0;
+  while(o<n&&p<end){const c=src[p++];
+    if(c<128){const k=c+1;for(let i=0;i<k&&o<n;i++)out[o++]=src[p++];}
+    else if(c>128){const k=257-c,v=src[p++];for(let i=0;i<k&&o<n;i++)out[o++]=v;}}
+  return out;
+}
+async function abrShapes(file){   // 先頭の「形」の部分だけを読む(ファイル全体は読まないので軽い)
+  const hd=new DataView(await file.slice(0,16).arrayBuffer());
+  const tag=String.fromCharCode(hd.getUint8(4),hd.getUint8(5),hd.getUint8(6),hd.getUint8(7),hd.getUint8(8),hd.getUint8(9),hd.getUint8(10),hd.getUint8(11));
+  if(hd.getUint16(0)<6||tag!=='8BIMsamp')return null;
+  const len=hd.getUint32(12),buf=new Uint8Array(await file.slice(16,16+len).arrayBuffer()),dv=new DataView(buf.buffer);
+  const list=[];let pos=0;
+  while(pos+4<=buf.length){
+    const ln=dv.getUint32(pos),it=pos+4,ul=buf[it];let i=it+1+ul+32;
+    while(i<it+ln&&buf[i]===0)i++;
+    const dep2=dv.getUint16(i+25),comp=buf[i+27],top=dv.getUint32(i+9),left=dv.getUint32(i+13),bot=dv.getUint32(i+17),rt=dv.getUint32(i+21);
+    const h=bot-top,w=rt-left,bp=dep2>>3;let q=i+28;
+    if(w>0&&h>0&&w<=8192&&h<=8192&&(bp===1||bp===2)){
+      let raw;
+      if(comp===1){
+        raw=new Uint8Array(w*h*bp);let q2=q+2*h;
+        for(let y=0;y<h;y++){const c=dv.getUint16(q+2*y);raw.set(packBits(buf,q2,q2+c,w*bp),y*w*bp);q2+=c;}
+      }else raw=buf.subarray(q,q+w*h*bp);
+      const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      const x=cv.getContext('2d'),id=x.createImageData(w,h),a=id.data;
+      for(let k=0;k<w*h;k++){const v=raw[k*bp];a[k*4]=a[k*4+1]=a[k*4+2]=v;a[k*4+3]=255;}
+      x.putImageData(id,0,0);list.push(cv);
+    }
+    pos=(pos+4+ln+3)&~3;
+    await new Promise(r=>setTimeout(r,0));
+  }
+  return list;
+}
+async function addStampBrush(tip,name){
+  const p=brushParams({}),d={id:'cb_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:String(name).slice(0,40),p,hidden:false};
+  d.tipBlob=await canvasBlob(tip);d.grainBlob=null;bakeMasks(d,tip,null);registerCB(d);return d;
+}
+async function importShapeFile(file){
+  const base=file.name.replace(/\.[^.]+$/,'')||'ブラシ';let first=null,n=0;
+  toast('ブラシを読み込んでいます…');
+  try{
+    if(/\.abr$/i.test(file.name)){
+      const list=await abrShapes(file);
+      if(!list||!list.length){toast('ブラシの形が見つかりませんでした');return;}
+      for(const cv of list){const d=await addStampBrush(makeMask(cv,false),base+' '+(n+1));n++;if(!first)first=d;}
+    }else{
+      const d=await addStampBrush(makeMask(await decodeImg(file),false),base);n=1;first=d;
+    }
+  }catch(_){toast('ブラシを読み込めませんでした');return;}
+  await saveCBList();selectBrush(first.id);
+  toast(n>1?'ブラシを'+n+'個読み込みました':'「'+first.name+'」を読み込みました');
+}
 async function importBrushFile(file){
+  if(/\.abr$/i.test(file.name)||(file.type||'').startsWith('image/')||/\.(png|jpe?g)$/i.test(file.name)){await importShapeFile(file);return;}
   let map;
   try{map=unzipIndex(await file.arrayBuffer());}catch(_){toast('Procreate のブラシ(.brush / .brushset)を選んでください');return;}
   const arcs=[...map.keys()].filter(n=>/(^|\/)Brush\.archive$/.test(n)&&!/(^|\/)Reset\//.test(n)&&!/(^|\/)Sub\d+\//.test(n));
@@ -2614,7 +2669,7 @@ function buildBrushList(){
     }
     row.onclick=()=>selectBrush(id);
   }
-  const imp=document.createElement('div');imp.className='brow bimp';imp.textContent='+ Procreate のブラシを読み込む';
+  const imp=document.createElement('div');imp.className='brow bimp';imp.textContent='+ ブラシを読み込む(Procreate / ABR / 画像)';
   imp.onclick=()=>$('#brushIn').click();box.appendChild(imp);
 }
 $('#brushIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';closePops();for(const f of fs)await importBrushFile(f);};
